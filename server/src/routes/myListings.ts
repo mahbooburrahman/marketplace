@@ -28,6 +28,7 @@ const listingSchema = z.object({
   condition: z.enum(CONDITIONS),
   location: z.string().trim().min(2, 'Enter a location.').max(80),
   contact_phone: optStr(30),
+  sku: optStr(60),
   show_phone: bool.default(false),
   availability: z.enum(['available', 'reserved', 'out_of_stock']).default('available'),
   video_url: z.preprocess(
@@ -78,7 +79,7 @@ r.get(
     const { page, limit, offset } = pageParams(req.query, 50);
     const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : null;
     const rows = await q<any>(
-      `SELECT l.id, l.slug, l.title, l.price, l.currency, l.status, l.status_note, l.is_featured, l.featured_until,
+      `SELECT l.id, l.slug, l.title, l.sku, l.price, l.currency, l.status, l.status_note, l.is_featured, l.featured_until,
               l.view_count, l.created_at, l.updated_at, l.published_at, l.expires_at, l.location, l.condition,
               (SELECT thumb_path FROM listing_images i WHERE i.listing_id=l.id ORDER BY sort_order LIMIT 1) AS thumb_path,
               (SELECT count(*)::int FROM conversations c WHERE c.listing_id=l.id) AS conversation_count,
@@ -150,12 +151,12 @@ r.post(
         const submitting = body.action === 'submit';
         const l = await one<any>(
           `INSERT INTO listings (seller_id, subscription_id, category_id, subcategory_id, title, slug, description, price, currency,
-              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id, slug, status`,
+              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at, sku)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id, slug, status`,
           [req.user!.id, sub.id, body.category_id, body.subcategory_id ?? null, body.title, slug, body.description, body.price,
             settings.site.default_currency ?? 'CAD', body.negotiable, body.condition, body.location, body.contact_phone ?? null,
             body.show_phone, body.availability, body.video_url ?? null, submitting ? 'pending_approval' : 'draft', hash,
-            submitting ? new Date() : null],
+            submitting ? new Date() : null, body.sku ?? null],
           c,
         );
         let i = 0;
@@ -236,13 +237,13 @@ r.patch(
       await tx(async (c) => {
         await q(
           `UPDATE listings SET title=$2, category_id=$3, subcategory_id=$4, description=$5, price=$6, negotiable=$7, condition=$8,
-                  location=$9, contact_phone=$10, show_phone=$11, availability=$12, video_url=$13, content_hash=$14,
+                  location=$9, contact_phone=$10, show_phone=$11, availability=$12, video_url=$13, content_hash=$14, sku=$17,
                   status=$15::listing_status,
                   submitted_at = CASE WHEN $16 THEN now() ELSE submitted_at END,
                   status_note = CASE WHEN $16 THEN NULL ELSE status_note END
             WHERE id=$1`,
           [id, body.title, body.category_id, body.subcategory_id ?? null, body.description, body.price, body.negotiable, body.condition,
-            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted],
+            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted, body.sku ?? null],
           c,
         );
         if (removable.length) await q('DELETE FROM listing_images WHERE listing_id=$1 AND id = ANY($2::uuid[])', [id, removable.map((i) => i.id)], c);

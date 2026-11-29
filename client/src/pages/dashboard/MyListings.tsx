@@ -13,7 +13,7 @@ const TABS = [
   ['draft', 'Drafts'], ['sold', 'Sold'], ['expired', 'Expired'], ['archived', 'Archived'], ['suspended', 'Suspended'],
 ] as const;
 
-interface Row { id: string; slug: string; title: string; price: number; currency: string; status: string; status_note: string | null; is_featured: boolean; featured_until: string | null; view_count: number; favorite_count: number; conversation_count: number; image: string | null; updated_at: string; expires_at: string | null }
+interface Row { id: string; slug: string; title: string; sku?: string | null; price: number; currency: string; status: string; status_note: string | null; is_featured: boolean; featured_until: string | null; view_count: number; favorite_count: number; conversation_count: number; image: string | null; updated_at: string; expires_at: string | null }
 
 function Actions({ l, onDone }: { l: Row; onDone: () => void }) {
   const toast = useToast();
@@ -84,6 +84,7 @@ export default function MyListings() {
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold truncate">{l.title}</p>
+                    {l.sku && <p className="text-xs text-muted truncate">SKU: {l.sku}</p>}
                     <p className="font-extrabold">{money(l.price, l.currency)}</p>
                   </div>
                   <Actions l={l} onDone={reload} />

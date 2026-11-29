@@ -197,7 +197,7 @@ export async function loadListingDetail(idOrSlug: string, viewer?: Express.Reque
   const vp = viewer ? (params.push(viewer.id), '$2') : null;
   const row = await one<any>(
     `SELECT ${CARD_SELECT(vp)}, l.description, l.subcategory_id, l.category_id, l.contact_phone, l.show_phone, l.video_url,
-            l.view_count, l.status_note, l.expires_at, l.sold_at, l.updated_at, l.deleted_at,
+            l.sku, l.view_count, l.status_note, l.expires_at, l.sold_at, l.updated_at, l.deleted_at,
             su.status AS seller_status, su.created_at AS seller_since, p.avatar_path AS seller_avatar, p.location AS seller_location,
             s.name AS subcategory_name, s.slug AS subcategory_slug
        ${CARD_FROM}
@@ -229,6 +229,7 @@ export async function loadListingDetail(idOrSlug: string, viewer?: Express.Reque
     sold_at: row.sold_at,
     updated_at: row.updated_at,
     status_note: isOwner || isAdmin ? row.status_note : undefined,
+    sku: isOwner || isAdmin ? row.sku : undefined, // seller/admin only — never sent to buyers
     images: images.map((i) => ({ id: i.id, url: publicUrl(i.path), thumb: publicUrl(i.thumb_path), width: i.width, height: i.height })),
     seller: {
       id: row.seller_id,
@@ -282,7 +283,16 @@ r.get(
        ORDER BY (l.subcategory_id IS NOT DISTINCT FROM $3::uuid) DESC, l.published_at DESC LIMIT 8`,
       params,
     );
-    res.json({ listing, similar: similar.map(toCard) });
+    // Items this seller already sold: shows buyers the seller's track record (no counts are sent).
+    const sp: unknown[] = [listing.seller.id, listing.id];
+    const svp = req.user ? (sp.push(req.user.id), '$3') : null;
+    const sellerSold = await q(
+      `SELECT ${CARD_SELECT(svp)} ${CARD_FROM}
+        WHERE l.seller_id = $1 AND l.id <> $2 AND l.status = 'sold' AND l.deleted_at IS NULL AND su.status = 'approved' AND su.deleted_at IS NULL
+        ORDER BY l.sold_at DESC NULLS LAST LIMIT 8`,
+      sp,
+    );
+    res.json({ listing, similar: similar.map(toCard), seller_sold: sellerSold.map(toCard) });
   }),
 );
 

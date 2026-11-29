@@ -120,7 +120,7 @@ export default function ListingDetail() {
   const toast = useToast();
   const { user } = useAuth();
   const nav = useNavigate();
-  const { data, error, loading, reload } = useFetch<{ listing: D; similar: L[] }>(`/api/listings/${slug}`);
+  const { data, error, loading, reload } = useFetch<{ listing: D; similar: L[]; seller_sold?: L[] }>(`/api/listings/${slug}`);
   const l = data?.listing;
   const [report, setReport] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
@@ -248,6 +248,14 @@ export default function ListingDetail() {
           </div>
         </aside>
       </div>
+
+      {!!data!.seller_sold?.length && (
+        <section className="container-page mt-12">
+          <h2 className="text-xl font-extrabold">Recently sold by this seller</h2>
+          <p className="text-sm text-muted mt-1 mb-4">Items this seller has already sold on SaudaGo.</p>
+          <ListingRail items={data!.seller_sold} />
+        </section>
+      )}
 
       {data!.similar.length > 0 && (
         <section className="container-page mt-12">
