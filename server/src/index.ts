@@ -15,7 +15,7 @@ import { startJobs } from './jobs.js';
 import { migrate } from './migrate.js';
 import { seed } from './seed.js';
 import { devOutbox } from './lib/mailer.js';
-import { robots, seoHtmlHandler, sitemap } from './seo.js';
+import { llmsTxt, robots, seoHtmlHandler, sitemap } from './seo.js';
 import authRoutes from './routes/auth.js';
 import listingRoutes from './routes/listings.js';
 import myListingRoutes from './routes/myListings.js';
@@ -88,6 +88,7 @@ export function createApp() {
   app.use('/uploads', express.static(config.storage.publicDir, { maxAge: '30d', immutable: true, index: false, dotfiles: 'deny' }));
 
   app.get('/robots.txt', robots);
+  app.get('/llms.txt', llmsTxt);
   app.get('/sitemap.xml', sitemap);
 
   if (fs.existsSync(path.join(clientDist, 'index.html'))) {

@@ -32,6 +32,29 @@ function Section({ title, icon: I, to, children }: { title: string; icon?: React
   );
 }
 
+const HOME_FAQ: [string, string][] = [
+  [
+    "What is SaudaGo?",
+    "SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA). It is built for the Desi community and for anyone who wants to buy or sell used and new items close to home."
+  ],
+  [
+    "Which areas does SaudaGo cover?",
+    "SaudaGo covers the whole Greater Toronto Area, including Toronto, Scarborough, North York, Etobicoke, Mississauga, Brampton, Markham, Vaughan, Richmond Hill and Oakville."
+  ],
+  [
+    "How do I sell on SaudaGo?",
+    "Create an account, verify your email and request seller approval. Once an administrator approves you, add your listing with photos, a price and your location. It goes live after it is reviewed."
+  ],
+  [
+    "How do I buy safely on SaudaGo?",
+    "Message the seller through SaudaGo, meet in a public place, check the item before you pay, and never send money in advance to someone you have not met."
+  ],
+  [
+    "Are listings on SaudaGo reviewed?",
+    "Yes. An administrator reviews each listing before it goes live, and only approved sellers can post."
+  ]
+];
+
 export default function Home() {
   const { settings, categories } = useSettings();
   const { user } = useAuth();
@@ -90,6 +113,18 @@ export default function Home() {
           <div className="flex flex-wrap gap-2">
             {GTA_CITIES.map((c) => <Link key={c} to={`/city/${citySlug(c)}`} className="chip">{c}</Link>)}
             <Link to="/guides" className="chip chip-active">Buying &amp; selling guides</Link>
+          </div>
+        </section>
+
+        <section className="mt-14" aria-labelledby="home-faq">
+          <h2 id="home-faq" className="text-xl sm:text-2xl font-extrabold mb-3">Frequently asked questions</h2>
+          <div className="space-y-2 max-w-3xl">
+            {HOME_FAQ.map(([qn, an]) => (
+              <details key={qn} className="card px-4 py-3 group">
+                <summary className="font-semibold cursor-pointer list-none flex justify-between gap-3">{qn}<span className="text-muted group-open:rotate-45 transition">+</span></summary>
+                <p className="mt-2 text-sm text-muted">{an}</p>
+              </details>
+            ))}
           </div>
         </section>
 

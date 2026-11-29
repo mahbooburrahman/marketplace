@@ -33,6 +33,28 @@ function allAreas(site: any): { name: string; slug: string; loc: string }[] {
 const faqLd = (faq: Faq[]) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
 const itemListLd = (items: { title: string; slug: string }[]) => ({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: items.slice(0, 20).map((i, k) => ({ '@type': 'ListItem', position: k + 1, url: `${config.appUrl}/item/${i.slug}`, name: i.title })) });
 const e = escapeHtml;
+const HOME_FAQ: Faq[] = [
+  {
+    "q": "What is SaudaGo?",
+    "a": "SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA). It is built for the Desi community and for anyone who wants to buy or sell used and new items close to home."
+  },
+  {
+    "q": "Which areas does SaudaGo cover?",
+    "a": "SaudaGo covers the whole Greater Toronto Area, including Toronto, Scarborough, North York, Etobicoke, Mississauga, Brampton, Markham, Vaughan, Richmond Hill and Oakville."
+  },
+  {
+    "q": "How do I sell on SaudaGo?",
+    "a": "Create an account, verify your email and request seller approval. Once an administrator approves you, add your listing with photos, a price and your location. It goes live after it is reviewed."
+  },
+  {
+    "q": "How do I buy safely on SaudaGo?",
+    "a": "Message the seller through SaudaGo, meet in a public place, check the item before you pay, and never send money in advance to someone you have not met."
+  },
+  {
+    "q": "Are listings on SaudaGo reviewed?",
+    "a": "Yes. An administrator reviews each listing before it goes live, and only approved sellers can post."
+  }
+];
 function contentHtml(c: PageContent, cityLinkBase = '/city') {
   return `${c.intro.map((p) => `<p>${e(p)}</p>`).join('')}`
     + c.tips.map((t) => `<h2>${e(t.title)}</h2><ul>${t.items.map((i) => `<li>${e(i)}</li>`).join('')}</ul>`).join('')
@@ -203,8 +225,8 @@ async function metaFor(path: string, site: any): Promise<Meta> {
       ...base,
       title: `${name} — Buy & Sell in the GTA | Toronto, Mississauga, Brampton`,
       description: `Free local classifieds for the Greater Toronto Area: buy and sell electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.`,
-      body: `<h1>${e(name)} — buy and sell locally in the Greater Toronto Area</h1><h2>Browse by city</h2><ul>${top.map((a) => `<li><a href="/city/${a.slug}">Buy &amp; sell in ${e(a.name)}</a></li>`).join('')}</ul><h2>Guides</h2><ul>${GUIDES.map((gd) => `<li><a href="/guides/${gd.slug}">${e(gd.title)}</a></li>`).join('')}</ul>`,
-      jsonLd: [{
+      body: `<h1>${e(name)} — buy and sell locally in the Greater Toronto Area</h1><h2>Browse by city</h2><ul>${top.map((a) => `<li><a href="/city/${a.slug}">Buy &amp; sell in ${e(a.name)}</a></li>`).join('')}</ul><h2>Guides</h2><ul>${GUIDES.map((gd) => `<li><a href="/guides/${gd.slug}">${e(gd.title)}</a></li>`).join('')}</ul><h2>Frequently asked questions</h2>${HOME_FAQ.map((f) => `<h3>${e(f.q)}</h3><p>${e(f.a)}</p>`).join('')}`,
+      jsonLd: [faqLd(HOME_FAQ), {
         '@context': 'https://schema.org', '@type': 'Organization', name, url: `${config.appUrl}/`,
         logo: `${config.appUrl}/icon-512.png`, areaServed: [{ '@type': 'AdministrativeArea', name: 'Greater Toronto Area, Ontario' }, { '@type': 'Country', name: 'Canada' }],
       }, {
@@ -298,8 +320,42 @@ export async function sitemap(_req: Request, res: Response, next: NextFunction) 
   }
 }
 
+const PRIVATE_DISALLOW = ['Disallow: /api/', 'Disallow: /dashboard', 'Disallow: /admin', 'Disallow: /messages', 'Disallow: /login', 'Disallow: /register'];
+// Search and AI answer engines are welcome to read public pages (private areas stay blocked).
+const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'DuckDuckBot'];
+
 export function robots(_req: Request, res: Response) {
-  res.type('text/plain').send(
-    ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /dashboard', 'Disallow: /admin', 'Disallow: /messages', 'Disallow: /login', 'Disallow: /register', '', `Sitemap: ${config.appUrl}/sitemap.xml`].join('\n'),
-  );
+  const lines = ['User-agent: *', 'Allow: /', ...PRIVATE_DISALLOW, ''];
+  for (const bot of AI_BOTS) lines.push(`User-agent: ${bot}`, 'Allow: /', ...PRIVATE_DISALLOW, '');
+  lines.push(`Sitemap: ${config.appUrl}/sitemap.xml`);
+  res.type('text/plain').send(lines.join('\n'));
+}
+
+/** /llms.txt — a plain-language summary of the site for AI assistants and answer engines. */
+export function llmsTxt(_req: Request, res: Response) {
+  const u = config.appUrl;
+  const lines = [
+    '# SaudaGo',
+    '',
+    '> SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA), Ontario, Canada. It is built for the Desi community and for anyone buying or selling new and used items nearby. Every listing is reviewed by an administrator and only approved sellers can post.',
+    '',
+    '## Main pages',
+    `- [Home](${u}/): latest listings and categories`,
+    `- [Search listings](${u}/search): search all items for sale`,
+    `- [Buying and selling guides](${u}/guides): safety, pricing and selling tips for the GTA`,
+    '',
+    '## Browse by city',
+    ...GTA_AREAS.slice(0, 20).map((a) => `- [Buy and sell in ${a.name}](${u}/city/${a.slug})`),
+    '',
+    '## Guides',
+    ...GUIDES.map((gd) => `- [${gd.title}](${u}/guides/${gd.slug}): ${gd.description}`),
+    '',
+    '## Facts',
+    '- Service area: Greater Toronto Area, Ontario, Canada (Toronto, Mississauga, Brampton, Markham, Vaughan, Richmond Hill, Oakville and more).',
+    '- Currency: Canadian dollars (CAD).',
+    '- Messaging between buyers and sellers happens inside SaudaGo.',
+    `- Sitemap: ${u}/sitemap.xml`,
+    '',
+  ];
+  res.type('text/plain').send(lines.join('\n'));
 }
