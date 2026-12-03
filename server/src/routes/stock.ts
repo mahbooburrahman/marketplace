@@ -37,6 +37,10 @@ r.get('/', ah(async (req, res) => {
   res.json({ locations, items: items.map((i) => ({ ...i, by_location: by.get(i.id) ?? null })) });
 }));
 
+r.get('/locations', ah(async (req, res) => {
+  res.json({ items: await q('SELECT id, name FROM stock_locations WHERE seller_id=$1 ORDER BY created_at, name', [req.user!.id]) });
+}));
+
 r.post('/locations', writeLimiter, ah(async (req, res) => {
   const { name } = parse(nameSchema, req.body);
   const n = await one<{ n: number }>('SELECT count(*)::int AS n FROM stock_locations WHERE seller_id=$1', [req.user!.id]);
