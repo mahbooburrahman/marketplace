@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, User, Heart, MessageCircle, Bell, ShieldCheck, Store, CreditCard, LifeBuoy, List, CheckCircle2, Clock, AlertTriangle,
-  Eye, Camera, Mail, Ban, CheckCheck, Plus, Lock, LogOut,
+  Eye, Camera, Mail, Ban, CheckCheck, Plus, Lock, LogOut, Boxes,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, usePageMeta } from '../../lib/hooks';
@@ -29,7 +29,7 @@ export function DashboardLayout() {
     { to: '/messages', label: 'Conversations', icon: MessageCircle, badge: counts.unread_messages },
     { to: '/dashboard/notifications', label: 'Notifications', icon: Bell, badge: counts.unread_notifications },
     { to: '/dashboard/status', label: 'Account status', icon: ShieldCheck },
-    ...(user?.is_seller ? [{ to: '/dashboard/listings', label: 'My listings', icon: List }] : []),
+    ...(user?.is_seller ? [{ to: '/dashboard/listings', label: 'My listings', icon: List }, { to: '/dashboard/stock', label: 'My stock', icon: Boxes }] : []),
     { to: '/dashboard/seller', label: user?.is_seller ? (plansOn ? 'Seller plan' : 'Seller account') : 'Become a seller', icon: Store },
     ...(plansOn ? [{ to: '/dashboard/payments', label: 'Payment history', icon: CreditCard }] : []),
     { to: '/dashboard/help', label: 'Help & support', icon: LifeBuoy },

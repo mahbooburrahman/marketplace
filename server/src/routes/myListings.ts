@@ -29,6 +29,7 @@ const listingSchema = z.object({
   location: z.string().trim().min(2, 'Enter a location.').max(80),
   contact_phone: optStr(30),
   sku: optStr(60),
+  stock_qty: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(0).max(1_000_000).optional()),
   show_phone: bool.default(false),
   availability: z.enum(['available', 'reserved', 'out_of_stock']).default('available'),
   video_url: z.preprocess(
@@ -94,6 +95,36 @@ r.get(
   }),
 );
 
+/** GET /api/my/listings/stock — the seller's stock list (name, SKU / HS code, quantity, price) */
+r.get(
+  '/stock',
+  requireSeller,
+  ah(async (req, res) => {
+    const items = await q(
+      `SELECT l.id, l.slug, l.title, l.sku, l.stock_qty, l.price, l.currency, l.status, l.updated_at
+         FROM listings l WHERE l.seller_id=$1 AND l.deleted_at IS NULL AND l.status <> 'archived'
+        ORDER BY l.title ASC LIMIT 5000`,
+      [req.user!.id],
+    );
+    res.json({ items });
+  }),
+);
+
+/** POST /api/my/listings/:id/stock — quick quantity update (no re-approval needed) */
+r.post(
+  '/:id/stock',
+  requireSeller,
+  writeLimiter,
+  ah(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const { stock_qty } = parse(z.object({ stock_qty: z.coerce.number().int().min(0).max(1_000_000) }), req.body);
+    await ownListing(id, req.user!.id);
+    if (await one('SELECT 1 FROM listing_stock WHERE listing_id=$1', [id])) throw bad('This item is tracked by location. Change its quantity per location.');
+    await q('UPDATE listings SET stock_qty=$2 WHERE id=$1', [id, stock_qty]);
+    res.json({ stock_qty });
+  }),
+);
+
 /** GET /api/my/listings/:id — full record for the edit form */
 r.get(
   '/:id',
@@ -151,12 +182,12 @@ r.post(
         const submitting = body.action === 'submit';
         const l = await one<any>(
           `INSERT INTO listings (seller_id, subscription_id, category_id, subcategory_id, title, slug, description, price, currency,
-              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at, sku)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id, slug, status`,
+              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at, sku, stock_qty)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id, slug, status`,
           [req.user!.id, sub.id, body.category_id, body.subcategory_id ?? null, body.title, slug, body.description, body.price,
             settings.site.default_currency ?? 'CAD', body.negotiable, body.condition, body.location, body.contact_phone ?? null,
             body.show_phone, body.availability, body.video_url ?? null, submitting ? 'pending_approval' : 'draft', hash,
-            submitting ? new Date() : null, body.sku ?? null],
+            submitting ? new Date() : null, body.sku ?? null, body.stock_qty ?? null],
           c,
         );
         let i = 0;
@@ -238,12 +269,13 @@ r.patch(
         await q(
           `UPDATE listings SET title=$2, category_id=$3, subcategory_id=$4, description=$5, price=$6, negotiable=$7, condition=$8,
                   location=$9, contact_phone=$10, show_phone=$11, availability=$12, video_url=$13, content_hash=$14, sku=$17,
+                  stock_qty = CASE WHEN EXISTS (SELECT 1 FROM listing_stock s WHERE s.listing_id=$1) THEN stock_qty ELSE $18::int END,
                   status=$15::listing_status,
                   submitted_at = CASE WHEN $16 THEN now() ELSE submitted_at END,
                   status_note = CASE WHEN $16 THEN NULL ELSE status_note END
             WHERE id=$1`,
           [id, body.title, body.category_id, body.subcategory_id ?? null, body.description, body.price, body.negotiable, body.condition,
-            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted, body.sku ?? null],
+            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted, body.sku ?? null, body.stock_qty ?? null],
           c,
         );
         if (removable.length) await q('DELETE FROM listing_images WHERE listing_id=$1 AND id = ANY($2::uuid[])', [id, removable.map((i) => i.id)], c);

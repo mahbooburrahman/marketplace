@@ -243,7 +243,7 @@ async function assignPlan(c: PoolClient, adminId: string, userId: string, reques
     ? await one<any>('SELECT * FROM seller_plans WHERE id=$1 AND deleted_at IS NULL', [a.plan_id], c)
     : plansOn ? null : await ensureFreePlan(c);
   if (!plan) throw bad('Choose a valid plan.');
-  if (!plansOn) a = { ...a, custom_price: 0, custom_listing_limit: undefined, custom_duration_days: undefined, waive_payment: true };
+  if (!plansOn) a = { ...a, custom_price: 0, custom_duration_days: undefined, waive_payment: true };
   const open = await one(`SELECT id FROM seller_subscriptions WHERE user_id=$1 AND status IN ('awaiting_payment','payment_review')`, [userId], c);
   if (open) throw conflict('This user already has a plan awaiting payment.');
   const price = a.custom_price ?? plan.price;
@@ -252,7 +252,7 @@ async function assignPlan(c: PoolClient, adminId: string, userId: string, reques
          duration_days, featured_allowed, featured_quota, assigned_by, payment_due_at)
      VALUES ($1,$2,$3,'awaiting_payment',$4,$5,$6,$7,$8,$9,$10,$11,$12, now() + make_interval(days => $13)) RETURNING *`,
     [userId, plan.id, requestId, plan.name, price, plan.currency, a.custom_listing_limit ?? plan.listing_limit,
-      Math.min(plan.max_active_listings, a.custom_listing_limit ?? plan.max_active_listings), a.custom_duration_days ?? plan.duration_days,
+      a.custom_listing_limit ?? plan.max_active_listings, a.custom_duration_days ?? plan.duration_days,
       plan.featured_allowed, plan.featured_quota, adminId, Number(settings.payments.payment_window_days ?? 7)],
     c,
   );
@@ -372,6 +372,23 @@ r.get(
   }),
 );
 
+/** Set a seller's limits directly: total listings allowed and listings that can be live at once. */
+r.post(
+  '/subscriptions/:id/limits',
+  ah(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const b = parse(z.object({ listing_limit: z.coerce.number().int().min(1).max(1_000_000), max_active_listings: z.coerce.number().int().min(1).max(1_000_000) }), req.body);
+    const s = await one<any>(
+      `UPDATE seller_subscriptions SET listing_limit=$2, max_active_listings=$3 WHERE id=$1 AND status IN ('active','expired') RETURNING *`,
+      [id, b.listing_limit, b.max_active_listings],
+    );
+    if (!s) throw notFound('Only active or expired subscriptions can be changed.');
+    await audit(req, 'seller.limits_changed', { type: 'subscription', id }, b);
+    await notify({ userId: s.user_id, type: 'seller.extended', title: 'Your listing limit was updated', body: `You can now have ${b.max_active_listings} live listings and ${b.listing_limit} listings in total.`, link: '/dashboard/seller', email: {} });
+    res.json({ subscription: s });
+  }),
+);
+
 r.post(
   '/subscriptions/:id/extend',
   ah(async (req, res) => {
@@ -380,7 +397,7 @@ r.post(
     const sub = await tx(async (c) => {
       const s = await one<any>(
         `UPDATE seller_subscriptions SET expires_at = GREATEST(expires_at, now()) + make_interval(days => $2),
-                listing_limit = listing_limit + $3, expiry_reminded_at = NULL
+                listing_limit = listing_limit + $3, max_active_listings = max_active_listings + $3, expiry_reminded_at = NULL
           WHERE id=$1 AND status IN ('active','expired') AND starts_at IS NOT NULL RETURNING *`,
         [id, days, extra_listings], c,
       );

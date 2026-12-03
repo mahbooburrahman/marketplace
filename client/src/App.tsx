@@ -27,6 +27,7 @@ const Dash = {
   Help: lazy(() => import('./pages/dashboard/Dashboard').then((m) => ({ default: m.Help }))),
   Seller: lazy(() => import('./pages/dashboard/Seller')),
   MyListings: lazy(() => import('./pages/dashboard/MyListings')),
+  Stock: lazy(() => import('./pages/dashboard/Stock')),
   ListingForm: lazy(() => import('./pages/dashboard/ListingForm')),
 };
 const Admin = {
@@ -89,6 +90,7 @@ export default function App() {
                         <Route path="payments" element={<Dash.Payments />} />
                         <Route path="help" element={<Dash.Help />} />
                         <Route path="listings" element={<Dash.MyListings />} />
+                        <Route path="stock" element={<Dash.Stock />} />
                         <Route path="listings/new" element={<Dash.ListingForm />} />
                         <Route path="listings/:id/edit" element={<Dash.ListingForm />} />
                       </Route>

@@ -56,6 +56,7 @@ export function AssignPlanDialog({ title, endpoint, onClose, onDone }: { title: 
             <Field label="Duration (days)" hint={`Default ${plan.duration_days}`}><Input inputMode="numeric" value={f.custom_duration_days} onChange={(e) => setF({ ...f, custom_duration_days: e.target.value.replace(/\D/g, '') })} /></Field>
           </div>
         )}
+        {!plansOn && <Field label="Listing limit (optional)" hint="Default 500. Applies to total and live listings."><Input inputMode="numeric" value={f.custom_listing_limit} onChange={(e) => setF({ ...f, custom_listing_limit: e.target.value.replace(/\D/g, '') })} /></Field>}
         {plansOn && <Checkbox checked={f.waive_payment} onChange={(e) => setF({ ...f, waive_payment: e.target.checked })}
           label={<><b>Waive payment</b> — activate immediately without a payment. Recorded in the audit log as an admin waiver.</>} />}
         <Field label="Note to the seller (optional)"><Textarea rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={2000} /></Field>
@@ -78,6 +79,9 @@ export default function AdminSellers() {
   const [extend, setExtend] = useState<any>(null);
   const [extendDays, setExtendDays] = useState('30');
   const [extendListings, setExtendListings] = useState('0');
+  const [limits, setLimits] = useState<any>(null);
+  const [limTotal, setLimTotal] = useState('');
+  const [limActive, setLimActive] = useState('');
 
   return (
     <div>
@@ -142,10 +146,11 @@ export default function AdminSellers() {
                     <tr key={s.id}>
                       <td className="px-4 py-3"><b>{s.full_name}</b><span className="block text-xs text-muted">{s.email}</span></td>
                       <td className="px-4 py-3">{s.plan_name}<span className="block text-xs text-muted">{money(s.price, s.currency)}</span></td>
-                      <td className="px-4 py-3 whitespace-nowrap">{s.listings_used}/{s.listing_limit} listings{s.featured_allowed && <span className="block text-xs text-muted">{s.featured_used}/{s.featured_quota} featured</span>}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{s.listings_used}/{s.listing_limit} listings<span className="block text-xs text-muted">{s.max_active_listings} can be live at once</span>{s.featured_allowed && <span className="block text-xs text-muted">{s.featured_used}/{s.featured_quota} featured</span>}</td>
                       <td className="px-4 py-3 whitespace-nowrap">{s.starts_at ? `${dateShort(s.starts_at)} → ${dateShort(s.expires_at)}` : s.payment_due_at ? `Pay by ${dateShort(s.payment_due_at)}` : '—'}</td>
                       <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
+                        {['active', 'expired'].includes(s.status) && <Button size="sm" variant="outline" onClick={() => { setLimits(s); setLimTotal(String(s.listing_limit)); setLimActive(String(s.max_active_listings)); }}>Limits</Button>}
                         {['active', 'expired'].includes(s.status) && s.starts_at && <Button size="sm" variant="outline" onClick={() => setExtend(s)}><CalendarPlus size={14} /> Extend</Button>}
                         {['active', 'awaiting_payment', 'payment_review'].includes(s.status) && <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setDialog({ kind: 'revoke', row: s })}><Ban size={14} /> Revoke</Button>}
                       </td>
@@ -176,12 +181,21 @@ export default function AdminSellers() {
             toast('Done');
           }} />
       )}
+      {limits && (
+        <ConfirmDialog open onClose={() => setLimits(null)} title={`Listing limits for ${limits.full_name}`} confirmLabel="Save limits"
+          onConfirm={async () => { await api.post(`/api/admin/subscriptions/${limits.id}/limits`, { listing_limit: Number(limTotal), max_active_listings: Number(limActive) }); toast('Limits updated'); subs.reload(); }}>
+          <div className="space-y-3 mt-3">
+            <Field label="Total listings allowed"><Input inputMode="numeric" value={limTotal} onChange={(e) => setLimTotal(e.target.value.replace(/\D/g, ''))} /></Field>
+            <Field label="Listings that can be live at once"><Input inputMode="numeric" value={limActive} onChange={(e) => setLimActive(e.target.value.replace(/\D/g, ''))} /></Field>
+          </div>
+        </ConfirmDialog>
+      )}
       {extend && (
         <ConfirmDialog open onClose={() => setExtend(null)} title={`Extend ${extend.full_name}'s plan`} confirmLabel="Extend"
           onConfirm={async () => { await api.post(`/api/admin/subscriptions/${extend.id}/extend`, { days: Number(extendDays), extra_listings: Number(extendListings) }); toast('Subscription extended'); subs.reload(); }}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Extra days"><Input inputMode="numeric" value={extendDays} onChange={(e) => setExtendDays(e.target.value.replace(/\D/g, ''))} /></Field>
-            <Field label="Extra listings"><Input inputMode="numeric" value={extendListings} onChange={(e) => setExtendListings(e.target.value.replace(/\D/g, ''))} /></Field>
+            <Field label="Extra listings" hint="Added to both the total and the live limit."><Input inputMode="numeric" value={extendListings} onChange={(e) => setExtendListings(e.target.value.replace(/\D/g, ''))} /></Field>
           </div>
         </ConfirmDialog>
       )}
