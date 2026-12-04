@@ -19,7 +19,6 @@ import { llmsTxt, robots, seoHtmlHandler, sitemap } from './seo.js';
 import authRoutes from './routes/auth.js';
 import listingRoutes from './routes/listings.js';
 import myListingRoutes from './routes/myListings.js';
-import stockRoutes from './routes/stock.js';
 import sellerRoutes, { webhookRouter } from './routes/seller.js';
 import chatRoutes from './routes/chat.js';
 import accountRoutes from './routes/account.js';
@@ -70,7 +69,6 @@ export function createApp() {
   app.use('/api/webhooks', webhookRouter);
   app.use('/api/auth', authRoutes);
   app.use('/api/listings', listingRoutes);
-  app.use('/api/my/stock', stockRoutes);
   app.use('/api/my/listings', myListingRoutes);
   app.use('/api/seller', sellerRoutes);
   app.use('/api/chat', chatRoutes);

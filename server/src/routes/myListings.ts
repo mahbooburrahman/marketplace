@@ -29,7 +29,7 @@ const listingSchema = z.object({
   location: z.string().trim().min(2, 'Enter a location.').max(80),
   contact_phone: optStr(30),
   sku: optStr(60),
-  stock_location_id: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.string().uuid().optional()),
+  stock_location: optStr(80),
   stock_qty: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(0).max(1_000_000).optional()),
   show_phone: bool.default(false),
   availability: z.enum(['available', 'reserved', 'out_of_stock']).default('available'),
@@ -74,22 +74,6 @@ async function ownListing(id: string, userId: string) {
   return l;
 }
 
-/** Put (or move) a listing's stock into one of the seller's locations. Passing no location clears a single-location setup. */
-async function applyStockLocation(c: any, listingId: string, sellerId: string, locationId: string | undefined, qty: number | undefined) {
-  const rows = await q<{ location_id: string }>('SELECT location_id FROM listing_stock WHERE listing_id=$1', [listingId], c);
-  if (rows.length > 1) return; // spread over several locations: managed on the My stock page
-  if (locationId) {
-    const loc = await one('SELECT id FROM stock_locations WHERE id=$1 AND seller_id=$2', [locationId, sellerId], c);
-    if (!loc) throw bad('Choose one of your stock locations.', 'validation_error', { stock_location_id: 'Choose one of your stock locations.' });
-    await q('DELETE FROM listing_stock WHERE listing_id=$1', [listingId], c);
-    await q('INSERT INTO listing_stock (listing_id, location_id, qty) VALUES ($1,$2,$3)', [listingId, locationId, qty ?? 0], c);
-    await q('UPDATE listings SET stock_qty=$2 WHERE id=$1', [listingId, qty ?? 0], c);
-  } else if (rows.length === 1) {
-    await q('DELETE FROM listing_stock WHERE listing_id=$1', [listingId], c);
-    await q('UPDATE listings SET stock_qty=$2 WHERE id=$1', [listingId, qty ?? null], c);
-  }
-}
-
 /** GET /api/my/listings */
 r.get(
   '/',
@@ -118,7 +102,7 @@ r.get(
   requireSeller,
   ah(async (req, res) => {
     const items = await q(
-      `SELECT l.id, l.slug, l.title, l.sku, l.stock_qty, l.price, l.currency, l.status, l.updated_at
+      `SELECT l.id, l.slug, l.title, l.sku, l.stock_qty, l.stock_location, l.price, l.currency, l.status, l.updated_at
          FROM listings l WHERE l.seller_id=$1 AND l.deleted_at IS NULL AND l.status <> 'archived'
         ORDER BY l.title ASC LIMIT 5000`,
       [req.user!.id],
@@ -136,7 +120,6 @@ r.post(
     const id = parse(uuid, req.params.id);
     const { stock_qty } = parse(z.object({ stock_qty: z.coerce.number().int().min(0).max(1_000_000) }), req.body);
     await ownListing(id, req.user!.id);
-    if (await one('SELECT 1 FROM listing_stock WHERE listing_id=$1', [id])) throw bad('This item is tracked by location. Change its quantity per location.');
     await q('UPDATE listings SET stock_qty=$2 WHERE id=$1', [id, stock_qty]);
     res.json({ stock_qty });
   }),
@@ -153,9 +136,7 @@ r.get(
       `SELECT a.action, a.note, a.created_at FROM listing_approvals a WHERE a.listing_id=$1 ORDER BY a.created_at DESC LIMIT 20`,
       [id],
     );
-    const stockRows = await q('SELECT location_id, qty FROM listing_stock WHERE listing_id=$1', [id]);
     res.json({
-      stock_rows: stockRows,
       listing: { ...l, search_vector: undefined, content_hash: undefined },
       images: images.map((i: any) => ({ id: i.id, url: publicUrl(i.path), thumb: publicUrl(i.thumb_path) })),
       history,
@@ -201,15 +182,14 @@ r.post(
         const submitting = body.action === 'submit';
         const l = await one<any>(
           `INSERT INTO listings (seller_id, subscription_id, category_id, subcategory_id, title, slug, description, price, currency,
-              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at, sku, stock_qty)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id, slug, status`,
+              negotiable, condition, location, contact_phone, show_phone, availability, video_url, status, content_hash, submitted_at, sku, stock_qty, stock_location)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id, slug, status`,
           [req.user!.id, sub.id, body.category_id, body.subcategory_id ?? null, body.title, slug, body.description, body.price,
             settings.site.default_currency ?? 'CAD', body.negotiable, body.condition, body.location, body.contact_phone ?? null,
             body.show_phone, body.availability, body.video_url ?? null, submitting ? 'pending_approval' : 'draft', hash,
-            submitting ? new Date() : null, body.sku ?? null, body.stock_qty ?? null],
+            submitting ? new Date() : null, body.sku ?? null, body.stock_qty ?? null, body.stock_location ?? null],
           c,
         );
-        await applyStockLocation(c, l.id, req.user!.id, body.stock_location_id, body.stock_qty);
         let i = 0;
         for (const img of processed) {
           await q('INSERT INTO listing_images (listing_id, path, thumb_path, width, height, sort_order) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -289,16 +269,15 @@ r.patch(
         await q(
           `UPDATE listings SET title=$2, category_id=$3, subcategory_id=$4, description=$5, price=$6, negotiable=$7, condition=$8,
                   location=$9, contact_phone=$10, show_phone=$11, availability=$12, video_url=$13, content_hash=$14, sku=$17,
-                  stock_qty = CASE WHEN EXISTS (SELECT 1 FROM listing_stock s WHERE s.listing_id=$1) THEN stock_qty ELSE $18::int END,
+                  stock_qty=$18, stock_location=$19,
                   status=$15::listing_status,
                   submitted_at = CASE WHEN $16 THEN now() ELSE submitted_at END,
                   status_note = CASE WHEN $16 THEN NULL ELSE status_note END
             WHERE id=$1`,
           [id, body.title, body.category_id, body.subcategory_id ?? null, body.description, body.price, body.negotiable, body.condition,
-            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted, body.sku ?? null, body.stock_qty ?? null],
+            body.location, body.contact_phone ?? null, body.show_phone, body.availability, body.video_url ?? null, hash, nextStatus, resubmitted, body.sku ?? null, body.stock_qty ?? null, body.stock_location ?? null],
           c,
         );
-        await applyStockLocation(c, id, req.user!.id, body.stock_location_id, body.stock_qty);
         if (removable.length) await q('DELETE FROM listing_images WHERE listing_id=$1 AND id = ANY($2::uuid[])', [id, removable.map((i) => i.id)], c);
         // Apply requested order to kept images, then append the new uploads.
         const kept = currentImages.filter((i) => !removeIds.includes(i.id)).map((i) => i.id);

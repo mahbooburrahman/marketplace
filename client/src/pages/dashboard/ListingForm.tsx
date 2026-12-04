@@ -13,7 +13,7 @@ type Img = { kind: 'existing'; id: string; url: string } | { kind: 'new'; key: s
 
 const empty = {
   title: '', category_id: '', subcategory_id: '', description: '', price: '', negotiable: false, condition: 'good',
-  location: '', contact_phone: '', show_phone: false, availability: 'available', video_url: '', sku: '', stock_qty: '', stock_location_id: '',
+  location: '', contact_phone: '', show_phone: false, availability: 'available', video_url: '', sku: '', stock_qty: '', stock_location: '',
 };
 const MODERATED: (keyof typeof empty)[] = ['title', 'description', 'price', 'category_id', 'subcategory_id', 'video_url'];
 
@@ -28,8 +28,6 @@ export default function ListingForm() {
   const maxImages = settings?.listings.max_images ?? 10;
 
   const { data, error, loading, reload } = useFetch<any>(editing ? `/api/my/listings/${id}` : null);
-  const locs = useFetch<{ items: { id: string; name: string }[] }>('/api/my/stock/locations');
-  const multiLoc = (data?.stock_rows?.length ?? 0) > 1;
   const [f, setF] = useState({ ...empty, location: user?.location ?? settings?.site.default_location ?? '', contact_phone: user?.phone ?? '' });
   const [original, setOriginal] = useState<typeof empty | null>(null);
   const [images, setImages] = useState<Img[]>([]);
@@ -43,7 +41,7 @@ export default function ListingForm() {
     const v = {
       title: l.title, category_id: l.category_id, subcategory_id: l.subcategory_id ?? '', description: l.description, price: String(l.price),
       negotiable: l.negotiable, condition: l.condition, location: l.location, contact_phone: l.contact_phone ?? '', show_phone: l.show_phone,
-      availability: l.availability, video_url: l.video_url ?? '', sku: l.sku ?? '', stock_qty: l.stock_qty == null ? '' : String(l.stock_qty), stock_location_id: data.stock_rows?.length === 1 ? data.stock_rows[0].location_id : '',
+      availability: l.availability, video_url: l.video_url ?? '', sku: l.sku ?? '', stock_qty: l.stock_qty == null ? '' : String(l.stock_qty), stock_location: l.stock_location ?? '',
     };
     setF(v);
     setOriginal(v);
@@ -219,17 +217,12 @@ export default function ListingForm() {
             <Field label="SKU / HS code (optional)" error={errors.sku} hint="Only you can see this. Buyers never see it. Use it to find the item in your stock.">
               <Input value={f.sku} onChange={(e) => set('sku', e.target.value)} maxLength={60} placeholder="e.g. HOSE-100FT-A" invalid={!!errors.sku} />
             </Field>
-            <Field label="Quantity in stock (optional)" error={errors.stock_qty} hint={multiLoc ? 'This item is stocked in several godams. Change the quantities on the My stock page.' : 'Only you can see this. Shown in your stock list.'}>
-              <Input inputMode="numeric" value={f.stock_qty} onChange={(e) => set('stock_qty', e.target.value.replace(/\D/g, ''))} maxLength={7} placeholder="e.g. 25" invalid={!!errors.stock_qty} disabled={multiLoc} />
+            <Field label="Quantity in stock (optional)" error={errors.stock_qty} hint="Only you can see this. Shown in your stock list.">
+              <Input inputMode="numeric" value={f.stock_qty} onChange={(e) => set('stock_qty', e.target.value.replace(/\D/g, ''))} maxLength={7} placeholder="e.g. 25" invalid={!!errors.stock_qty} />
             </Field>
-            {(locs.data?.items.length ?? 0) > 0 && (
-              <Field label="Godam / stock location (optional)" error={errors.stock_location_id} hint={multiLoc ? 'Spread over several locations.' : 'Choose where this quantity is kept. Only you can see this.'}>
-                <Select value={f.stock_location_id} onChange={(e) => set('stock_location_id', e.target.value)} disabled={multiLoc}>
-                  <option value="">Not set</option>
-                  {locs.data!.items.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                </Select>
-              </Field>
-            )}
+            <Field label="Stock location (optional)" error={errors.stock_location} hint="Only you can see this. Buyers never see it.">
+              <Input value={f.stock_location} onChange={(e) => set('stock_location', e.target.value)} maxLength={80} placeholder="Location" invalid={!!errors.stock_location} />
+            </Field>
             <Field label="Video link (optional)" error={errors.video_url} hint="YouTube or Vimeo link.">
               <Input type="url" value={f.video_url} onChange={(e) => set('video_url', e.target.value)} placeholder="https://youtube.com/watch?v=…" invalid={!!errors.video_url} />
             </Field>
