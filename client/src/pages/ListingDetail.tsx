@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { MapPin, Clock, Tag, BadgeCheck, MessageCircle, Flag, Share2, Phone, Eye, ShieldCheck, Lock, ArrowLeft, ChevronRight, Pencil, CheckCircle2, RotateCcw, Bell, BellOff } from 'lucide-react';
+import { MapPin, Clock, Tag, BadgeCheck, MessageCircle, Flag, Share2, Phone, ShieldCheck, Lock, ArrowLeft, ChevronRight, Pencil, CheckCircle2, RotateCcw, Bell, BellOff } from 'lucide-react';
 import { api } from '../lib/api';
 import { useFetch, usePageMeta } from '../lib/hooks';
 import { CONDITIONS, dateShort, money, recentlyViewed, timeAgo } from '../lib/format';
@@ -194,7 +194,6 @@ export default function ListingDetail() {
                 <div><dt className="text-muted">Availability</dt><dd className={`font-semibold capitalize ${l.status === 'sold' ? 'text-red-600' : ''}`}>{l.status === 'sold' ? 'Sold' : l.availability.replace('_', ' ')}</dd></div>
                 <div><dt className="text-muted">Location</dt><dd className="font-semibold">{l.location}</dd></div>
                 <div><dt className="text-muted">Posted</dt><dd className="font-semibold">{dateShort(l.published_at)}</dd></div>
-                <div><dt className="text-muted">Views</dt><dd className="font-semibold">{l.view_count}</dd></div>
               </dl>
               <h2 className="font-bold text-lg mt-6 mb-2">Description</h2>
               <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2 break-words">{l.description}</p>
@@ -298,7 +297,6 @@ function PriceBlock({ l, onShare }: { l: D; onShare: () => void }) {
         {l.status !== 'published' && <StatusBadge status={l.status} kind="listing" />}
         <span className="inline-flex items-center gap-1"><MapPin size={14} /> {l.location}</span>
         <span className="inline-flex items-center gap-1"><Clock size={14} /> {timeAgo(l.published_at ?? l.created_at)}</span>
-        <span className="inline-flex items-center gap-1"><Eye size={14} /> {l.view_count}</span>
       </div>
     </div>
   );
