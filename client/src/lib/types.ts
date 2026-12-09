@@ -54,6 +54,8 @@ export interface ListingDetail extends ListingCard {
     avatar_url: string | null;
     location: string | null;
     member_since: string;
+    rating_avg?: number | null;
+    rating_count?: number;
   };
   is_owner: boolean;
   is_watching?: boolean;

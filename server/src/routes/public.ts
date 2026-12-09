@@ -1,6 +1,9 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { one, q } from '../db.js';
-import { ah, notFound, parse, uuid } from '../lib/http.js';
+import { ah, bad, forbidden, notFound, parse, uuid } from '../lib/http.js';
+import { requireAuth } from '../middleware/auth.js';
+import { writeLimiter } from '../middleware/limits.js';
 import { getSettings, publicSettings } from '../lib/settings.js';
 import { publicUrl } from '../lib/storage.js';
 import { GUIDES, cityContent, categoryContent, guideBySlug, gtaBySlug } from '../seoContent.js';
@@ -68,6 +71,15 @@ r.get(
     const vp = req.user ? (params.push(req.user.id), '$2') : null;
     const listings = await q(`SELECT ${CARD_SELECT(vp)} ${CARD_FROM} WHERE ${PUBLIC_WHERE} AND l.seller_id=$1 ORDER BY l.published_at DESC LIMIT 60`, params);
     const sold = await q(`SELECT ${CARD_SELECT(vp)} ${CARD_FROM} WHERE l.status='sold' AND l.deleted_at IS NULL AND l.seller_id=$1 ORDER BY l.sold_at DESC LIMIT 12`, params);
+    const rs = await one<any>(`SELECT count(*)::int AS n, round(avg(stars)::numeric, 1)::float AS avg FROM seller_ratings WHERE seller_id=$1 AND deleted_at IS NULL`, [id]);
+    const reviews = await q<any>(
+      `SELECT r.id, r.stars, r.comment, r.created_at, COALESCE(NULLIF(p.display_name, ''), split_part(p.full_name, ' ', 1)) AS name
+         FROM seller_ratings r JOIN user_profiles p ON p.user_id = r.buyer_id
+        WHERE r.seller_id=$1 AND r.deleted_at IS NULL ORDER BY r.updated_at DESC LIMIT 30`,
+      [id],
+    );
+    const mine = req.user && req.user.id !== id ? await one<any>(`SELECT stars, comment FROM seller_ratings WHERE seller_id=$1 AND buyer_id=$2 AND deleted_at IS NULL`, [id, req.user.id]) : null;
+    const canRate = !!req.user && req.user.id !== id && !!(await one(`SELECT 1 FROM conversations WHERE seller_id=$1 AND buyer_id=$2 LIMIT 1`, [id, req.user.id]));
     res.json({
       seller: {
         id: s.id,
@@ -80,10 +92,51 @@ r.get(
         status: s.verified ? 'Verified seller' : 'Seller',
         active_listings: s.active_listings,
         sold_listings: s.sold_listings,
+        rating_avg: rs?.n ? rs.avg : null,
+        rating_count: rs?.n ?? 0,
       },
+      reviews: reviews.map((x) => ({ id: x.id, stars: x.stars, comment: x.comment, created_at: x.created_at, name: x.name })),
+      my_rating: mine ?? null,
+      can_rate: canRate,
       listings: listings.map(toCard),
       sold: sold.map(toCard),
     });
+  }),
+);
+
+const ratingSchema = z.object({ stars: z.coerce.number().int().min(1).max(5), comment: z.string().trim().max(500).optional().default('') });
+
+/** Rate a seller (1–5 stars + optional comment). Only buyers who have messaged that seller; one rating per buyer, editable. */
+r.post(
+  '/sellers/:id/rating',
+  requireAuth,
+  writeLimiter,
+  ah(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const body = parse(ratingSchema, req.body);
+    if (id === req.user!.id) throw forbidden('You cannot rate yourself.');
+    const seller = await one(`SELECT 1 FROM users WHERE id=$1 AND deleted_at IS NULL AND status='approved'`, [id]);
+    if (!seller) throw notFound('Seller not found.');
+    const talked = await one(`SELECT 1 FROM conversations WHERE seller_id=$1 AND buyer_id=$2 LIMIT 1`, [id, req.user!.id]);
+    if (!talked) throw bad('Message this seller about an item first, then you can rate them.', 'not_eligible');
+    await q(
+      `INSERT INTO seller_ratings (seller_id, buyer_id, stars, comment) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (seller_id, buyer_id) DO UPDATE SET stars=EXCLUDED.stars, comment=EXCLUDED.comment, updated_at=now()
+       WHERE seller_ratings.deleted_at IS NULL`,
+      [id, req.user!.id, body.stars, body.comment],
+    );
+    res.json({ ok: true });
+  }),
+);
+
+r.delete(
+  '/sellers/:id/rating',
+  requireAuth,
+  writeLimiter,
+  ah(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    await q(`DELETE FROM seller_ratings WHERE seller_id=$1 AND buyer_id=$2 AND deleted_at IS NULL`, [id, req.user!.id]);
+    res.json({ ok: true });
   }),
 );
 

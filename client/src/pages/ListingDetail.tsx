@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { RatingSummary } from '../components/Stars';
 import { MapPin, Clock, Tag, BadgeCheck, MessageCircle, Flag, Share2, Phone, ShieldCheck, Lock, ArrowLeft, ChevronRight, Pencil, CheckCircle2, RotateCcw, Bell, BellOff } from 'lucide-react';
 import { api } from '../lib/api';
 import { useFetch, usePageMeta } from '../lib/hooks';
@@ -238,6 +239,7 @@ export default function ListingDetail() {
                 <div className="min-w-0">
                   <p className="font-bold flex items-center gap-1 group-hover:underline truncate">{l.seller.name}{l.seller.verified && <BadgeCheck size={16} className="text-brand shrink-0" />}</p>
                   <p className="text-xs text-muted">{l.seller.verified ? 'Verified seller' : 'Seller'} · Member since {new Date(l.seller.member_since).getFullYear()}</p>
+                  <div className="mt-0.5"><RatingSummary avg={l.seller.rating_avg} count={l.seller.rating_count} /></div>
                 </div>
               </Link>
           </div>

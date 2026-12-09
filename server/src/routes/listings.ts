@@ -215,6 +215,7 @@ export async function loadListingDetail(idOrSlug: string, viewer?: Express.Reque
   const watching = viewer && row.status === 'sold' && !isOwner
     ? !!(await one('SELECT 1 FROM listing_watchers WHERE listing_id=$1 AND user_id=$2', [row.id, viewer.id]))
     : false;
+  const rs = await one<any>(`SELECT count(*)::int AS n, round(avg(stars)::numeric, 1)::float AS avg FROM seller_ratings WHERE seller_id=$1 AND deleted_at IS NULL`, [row.seller_id]);
   const images = await q<any>('SELECT id, path, thumb_path, width, height FROM listing_images WHERE listing_id=$1 ORDER BY sort_order, created_at', [row.id]);
   return {
     ...toCard(row),
@@ -238,6 +239,8 @@ export async function loadListingDetail(idOrSlug: string, viewer?: Express.Reque
       avatar_url: publicUrl(row.seller_avatar),
       location: row.seller_location,
       member_since: row.seller_since,
+      rating_avg: rs?.n ? rs.avg : null,
+      rating_count: rs?.n ?? 0,
     },
     is_owner: isOwner,
     is_watching: watching,
