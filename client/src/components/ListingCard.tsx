@@ -76,7 +76,7 @@ export function ListingCard({ l, onFavoriteChange, imageAction }: { l: L; onFavo
         </p>
         <h3 className="text-[14px] leading-snug text-ink-2 line-clamp-2 min-h-[2.5em]">{l.title}</h3>
         <div className="mt-auto pt-1 space-y-1 text-[12px] text-muted">
-          <p className="flex items-center gap-1 truncate"><MapPin size={12} className="shrink-0" /> {l.location} · {timeAgo(l.published_at ?? l.created_at)}</p>
+          <p className="flex items-center gap-1 truncate"><MapPin size={12} className="shrink-0" /> {l.location}{l.distance_km != null ? ` · ~${l.distance_km} km away` : ''} · {timeAgo(l.published_at ?? l.created_at)}</p>
           <p className="flex items-center gap-1.5 truncate">
             <span className="rounded bg-stone-100 px-1.5 py-px font-medium text-ink-2">{CONDITIONS[l.condition] ?? l.condition}</span>
             <span className="truncate">{l.seller.name}</span>
@@ -123,7 +123,7 @@ export function ProductTile({ l }: { l: L }) {
       </div>
       <h3 className="mt-3 text-[15px] leading-snug text-ink line-clamp-2 min-h-[2.6em] group-hover:text-brand">{l.title}</h3>
       <p className="mt-1 flex items-center gap-1 text-[12px] text-muted truncate">
-        <MapPin size={12} className="shrink-0" /> <span className="truncate">{l.location} · {timeAgo(l.published_at ?? l.created_at)}</span>
+        <MapPin size={12} className="shrink-0" /> <span className="truncate">{l.location}{l.distance_km != null ? ` · ~${l.distance_km} km away` : ''} · {timeAgo(l.published_at ?? l.created_at)}</span>
       </p>
       <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted truncate">
         <span className="truncate">{l.seller.name}</span>

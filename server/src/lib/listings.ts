@@ -40,6 +40,7 @@ export function toCard(r: any) {
     seller: { id: r.seller_id, name: r.seller_name, verified: !!r.seller_verified },
     image: publicUrl(r.thumb_path),
     is_favorite: !!r.is_favorite,
+    ...(r.distance_km != null ? { distance_km: Math.max(1, Math.round(Number(r.distance_km))) } : {}),
   };
 }
 

@@ -17,11 +17,16 @@ const searchSchema = z.object({
   max_price: z.coerce.number().min(0).optional(),
   location: z.string().trim().max(80).optional(),
   condition: z.union([z.enum(CONDITIONS), z.array(z.enum(CONDITIONS))]).optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'relevance']).optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc', 'relevance', 'distance']).optional(),
   featured: z.enum(['1', 'true']).optional(),
   seller: z.string().uuid().optional(),
   /** City the visitor is in (e.g. "Mississauga, ON"). Listings from that city are listed first. */
   near: z.string().trim().max(80).optional(),
+  /** Distance filter: buyer's position (lat/lng from GPS, or a city name in `around`) and a radius in km. */
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  around: z.string().trim().max(80).optional(),
+  radius: z.coerce.number().min(1).max(500).optional(),
 });
 
 /** "Mississauga, ON" -> LIKE pattern "Mississauga%" (city part only). */
@@ -59,9 +64,26 @@ r.get(
     if (f.featured) where.push(`l.is_featured AND (l.featured_until IS NULL OR l.featured_until > now())`);
     if (f.seller) where.push(`l.seller_id = ${p(f.seller)}`);
 
-    const sort = f.sort ?? (f.q ? 'relevance' : 'newest');
+    // Distance filter (city-level: each listing is placed at the centre of its city).
+    let origin: { lat: number; lng: number } | null = null;
+    if (f.radius) {
+      if (f.lat !== undefined && f.lng !== undefined) origin = { lat: f.lat, lng: f.lng };
+      else if (f.around) {
+        const c = await one<{ lat: number; lng: number }>('SELECT lat, lng FROM city_coords WHERE name_key = lower(trim(split_part($1, \',\', 1)))', [f.around]);
+        if (c) origin = { lat: c.lat, lng: c.lng };
+      }
+    }
+    let distSql = '';
+    if (origin && f.radius) {
+      const la = `${p(origin.lat)}::float8`;
+      const ln = `${p(origin.lng)}::float8`;
+      distSql = `(SELECT 6371 * 2 * asin(least(1, sqrt(power(sin(radians(cc.lat - ${la}) / 2), 2) + cos(radians(${la})) * cos(radians(cc.lat)) * power(sin(radians(cc.lng - ${ln}) / 2), 2)))) FROM city_coords cc WHERE cc.name_key = lower(trim(split_part(l.location, ',', 1))))`;
+      where.push(`${distSql} <= ${p(f.radius)}::float8`);
+    }
+
+    const sort = f.sort ?? (distSql ? 'distance' : f.q ? 'relevance' : 'newest');
     // Visitor's city first (not for price sorts, and not when a location filter is already chosen).
-    const nearPat = !f.location && (sort === 'newest' || sort === 'relevance') ? cityPattern(f.near) : null;
+    const nearPat = !f.location && !distSql && (sort === 'newest' || sort === 'relevance') ? cityPattern(f.near) : null;
 
     const whereSql = where.join(' AND ');
     const [{ total }] = await q<{ total: number }>(`SELECT count(*)::int AS total ${CARD_FROM} WHERE ${whereSql}`, params);
@@ -72,10 +94,11 @@ r.get(
       price_asc: 'l.price ASC, l.published_at DESC',
       price_desc: 'l.price DESC, l.published_at DESC',
       relevance: `${nearSql}${rank} DESC, l.is_featured DESC, l.published_at DESC`,
+      distance: distSql ? `${distSql} ASC, l.published_at DESC` : 'l.published_at DESC',
     }[sort];
     const viewer = req.user ? p(req.user.id) : null;
     const rows = await q(
-      `SELECT ${CARD_SELECT(viewer)} ${CARD_FROM} WHERE ${whereSql} ORDER BY ${order} LIMIT ${p(limit)} OFFSET ${p(offset)}`,
+      `SELECT ${CARD_SELECT(viewer)}${distSql ? `, ${distSql} AS distance_km` : ''} ${CARD_FROM} WHERE ${whereSql} ORDER BY ${order} LIMIT ${p(limit)} OFFSET ${p(offset)}`,
       params,
     );
     res.set('Cache-Control', 'no-store');

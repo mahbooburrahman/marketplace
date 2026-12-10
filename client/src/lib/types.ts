@@ -36,6 +36,8 @@ export interface ListingCard {
   seller: { id: string; name: string; verified: boolean };
   image: string | null;
   is_favorite: boolean;
+  /** Only present when the buyer searched by distance (approximate, city to city). */
+  distance_km?: number;
 }
 
 export interface ListingDetail extends ListingCard {

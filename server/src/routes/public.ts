@@ -52,6 +52,16 @@ r.get(
   }),
 );
 
+/** Cities a buyer can pick for the "within X km" filter. */
+r.get(
+  '/places',
+  ah(async (_req, res) => {
+    const rows = await q<any>(`SELECT name, province FROM city_coords WHERE name_key NOT IN ('montreal','quebec city','kitchener','waterloo') ORDER BY (province='ON') DESC, name`);
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ items: rows.map((r) => ({ name: r.name, label: `${r.name}, ${r.province}` })) });
+  }),
+);
+
 /** Public seller profile */
 r.get(
   '/sellers/:id',
