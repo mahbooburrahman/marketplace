@@ -98,66 +98,79 @@ function SearchBar({ className = '', autoFocus }: { className?: string; autoFocu
   );
 }
 
-/** "Showing ads near: <city>" — the visitor's city is detected automatically and ads from it are listed first. */
-function LocationPicker() {
+/**
+ * One combined location control, like Facebook Marketplace: a single box reading "Toronto, ON · 5 km".
+ * Clicking it opens a small panel with two choices: the city (detected automatically) and the distance.
+ */
+function LocationControl({ variant }: { variant: 'desktop' | 'mobile' }) {
   const { settings } = useSettings();
   const { city, setCity, radius, setRadius, detecting } = useCity(settings?.site.locations);
-  return (
-    <div className="hidden lg:flex items-center gap-1 shrink-0">
-    <label className="flex items-center gap-2 shrink-0 cursor-pointer rounded-xl px-2 py-1 hover:bg-stone-100">
-      <MapPin size={22} className="text-brand shrink-0" />
-      <span className="leading-tight">
-        <span className="block text-[11px] text-muted">{detecting ? 'Finding your city…' : 'Ads near'}</span>
-        <span className="relative flex items-center text-[13px] font-semibold">
-          <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Your city" className="appearance-none bg-transparent outline-none cursor-pointer pr-5 max-w-[150px] truncate">
-            <option value="">All locations</option>
-            {settings?.site.locations.map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-0 text-muted" />
-        </span>
-      </span>
-    </label>
-    {city && (
-      <label className="relative flex items-center rounded-full bg-brand-soft text-brand-dark text-[13px] font-semibold px-2.5 h-8 cursor-pointer">
-        <select value={radius} onChange={(e) => setRadius(e.target.value)} aria-label="Distance from your city" className="appearance-none bg-transparent outline-none cursor-pointer pr-4">
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  const toggle = () => { setTop((ref.current?.getBoundingClientRect().bottom ?? 0) + 8); setOpen((o) => !o); };
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const label = city ? `${city}${radius ? ` · ${radius} km` : ''}` : 'All Canada';
+  const panel = open && (
+    <div style={variant === 'mobile' ? { top } : undefined} className={`animate-rise z-50 card shadow-xl p-4 space-y-3 ${variant === 'desktop' ? 'absolute left-0 top-full mt-2 w-[320px]' : 'fixed inset-x-3'}`}>
+      <label className="block">
+        <span className="block text-xs font-semibold text-muted mb-1">{detecting ? 'Finding your location…' : 'Your location'}</span>
+        <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Your city" className="input w-full">
+          <option value="">All locations</option>
+          {settings?.site.locations.map((l) => <option key={l} value={l}>{l}</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className="block text-xs font-semibold text-muted mb-1">Distance</span>
+        <select value={radius} onChange={(e) => setRadius(e.target.value)} disabled={!city} aria-label="Distance from your location" className="input w-full disabled:opacity-50">
           <option value="">Any distance</option>
           {RADIUS_OPTIONS.map((r) => <option key={r} value={r}>Within {r} km</option>)}
         </select>
-        <ChevronDown size={13} className="pointer-events-none absolute right-2" />
       </label>
-    )}
+      {!city && <p className="text-xs text-muted">Pick a location to choose a distance.</p>}
+      <button type="button" onClick={() => setOpen(false)} className="btn-primary w-full">Apply</button>
+    </div>
+  );
+
+  if (variant === 'mobile') {
+    return (
+      <div className="relative shrink-0" ref={ref}>
+        <button type="button" onClick={toggle} aria-expanded={open} aria-haspopup="true" className="flex items-center gap-1 h-8 pl-2.5 pr-2 rounded-full bg-brand-soft text-brand-dark text-[13px] font-semibold">
+          <MapPin size={14} />
+          <span className="max-w-[170px] truncate">{city ? `${city.split(',')[0]}${radius ? ` · ${radius} km` : ''}` : 'All Canada'}</span>
+          <ChevronDown size={13} />
+        </button>
+        {panel}
+      </div>
+    );
+  }
+  return (
+    <div className="hidden lg:block relative shrink-0" ref={ref}>
+      <button type="button" onClick={toggle} aria-expanded={open} aria-haspopup="true" className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-stone-100 text-left">
+        <MapPin size={22} className="text-brand shrink-0" />
+        <span className="leading-tight">
+          <span className="block text-[11px] text-muted">{detecting ? 'Finding your city…' : 'Ads near'}</span>
+          <span className="flex items-center text-[13px] font-semibold">
+            <span className="max-w-[190px] truncate">{label}</span>
+            <ChevronDown size={14} className={`ml-1 text-muted transition ${open ? 'rotate-180' : ''}`} />
+          </span>
+        </span>
+      </button>
+      {panel}
     </div>
   );
 }
 
-/** Phone version of the city selector: a small pill at the start of the category strip. */
-function MobileCity() {
-  const { settings } = useSettings();
-  const { city, setCity, radius, setRadius } = useCity(settings?.site.locations);
-  return (
-    <>
-    <label className="relative flex items-center gap-1 shrink-0 h-8 pl-2.5 pr-2 rounded-full bg-brand-soft text-brand-dark text-[13px] font-semibold cursor-pointer">
-      <MapPin size={14} />
-      <span className="max-w-[96px] truncate">{city ? city.split(',')[0] : 'All Canada'}</span>
-      <ChevronDown size={13} />
-      <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Your city" className="absolute inset-0 opacity-0 cursor-pointer">
-        <option value="">All locations</option>
-        {settings?.site.locations.map((l) => <option key={l} value={l}>{l}</option>)}
-      </select>
-    </label>
-    {city && (
-      <label className="relative flex items-center gap-1 shrink-0 h-8 pl-2.5 pr-2 rounded-full bg-stone-100 text-[13px] font-semibold cursor-pointer">
-        <span>{radius ? `${radius} km` : 'Any distance'}</span>
-        <ChevronDown size={13} />
-        <select value={radius} onChange={(e) => setRadius(e.target.value)} aria-label="Distance from your city" className="absolute inset-0 opacity-0 cursor-pointer">
-          <option value="">Any distance</option>
-          {RADIUS_OPTIONS.map((r) => <option key={r} value={r}>Within {r} km</option>)}
-        </select>
-      </label>
-    )}
-    </>
-  );
-}
+function LocationPicker() { return <LocationControl variant="desktop" />; }
+function MobileCity() { return <LocationControl variant="mobile" />; }
 
 function CategoriesMenu() {
   const { categories } = useSettings();

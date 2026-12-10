@@ -189,6 +189,9 @@ const TINTS = [
 ];
 
 /** Square category tiles in a grid. Uses the category photo when the admin has uploaded one. */
+/** Set to true to show the "Explore popular categories" row on the home page again. */
+const SHOW_CATEGORY_CIRCLES = false;
+
 export function CategoryCircles({ categories }: { categories: Category[] }) {
   const row = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
@@ -201,7 +204,7 @@ export function CategoryCircles({ categories }: { categories: Category[] }) {
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, [categories.length]);
-  if (!categories.length) return null;
+  if (!SHOW_CATEGORY_CIRCLES || !categories.length) return null;
   const move = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
     <section className="mt-10" aria-labelledby="home-categories">
