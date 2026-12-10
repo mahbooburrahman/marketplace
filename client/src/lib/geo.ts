@@ -32,11 +32,17 @@ export const readCity = () => {
 };
 export const RADIUS_OPTIONS = [5, 10, 15, 25, 50] as const;
 const RKEY = 'mk_radius';
+/** New visitors start at 50 km around their city (covers the GTA); "Any distance" is remembered as 'any'. */
+export const DEFAULT_RADIUS = '50';
 export const readRadius = () => {
-  try { return localStorage.getItem(RKEY) ?? ''; } catch { return ''; }
+  try {
+    const v = localStorage.getItem(RKEY);
+    if (v === null) return DEFAULT_RADIUS;
+    return v === 'any' ? '' : v;
+  } catch { return DEFAULT_RADIUS; }
 };
 export function saveRadius(v: string) {
-  try { if (v) localStorage.setItem(RKEY, v); else localStorage.removeItem(RKEY); } catch { /* ignore */ }
+  try { localStorage.setItem(RKEY, v || 'any'); } catch { /* ignore */ }
   window.dispatchEvent(new Event(EVT));
 }
 export function saveCity(v: string) {

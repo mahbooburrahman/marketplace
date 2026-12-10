@@ -118,7 +118,7 @@ function LocationControl({ variant }: { variant: 'desktop' | 'mobile' }) {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
 
-  const label = city ? `${city}${radius ? ` · ${radius} km` : ''}` : 'All Canada';
+  const label = city ? `${city} · ${radius ? `${radius} km` : 'Any distance'}` : 'All Canada';
   const panel = open && (
     <div style={variant === 'mobile' ? { top } : undefined} className={`animate-rise z-50 card shadow-xl p-4 space-y-3 ${variant === 'desktop' ? 'absolute left-0 top-full mt-2 w-[320px]' : 'fixed inset-x-3'}`}>
       <label className="block">
@@ -145,7 +145,7 @@ function LocationControl({ variant }: { variant: 'desktop' | 'mobile' }) {
       <div className="relative shrink-0" ref={ref}>
         <button type="button" onClick={toggle} aria-expanded={open} aria-haspopup="true" className="flex items-center gap-1 h-8 pl-2.5 pr-2 rounded-full bg-brand-soft text-brand-dark text-[13px] font-semibold">
           <MapPin size={14} />
-          <span className="max-w-[170px] truncate">{city ? `${city.split(',')[0]}${radius ? ` · ${radius} km` : ''}` : 'All Canada'}</span>
+          <span className="max-w-[200px] truncate">{city ? `${city.split(',')[0]} · ${radius ? `${radius} km` : 'Any distance'}` : 'All Canada'}</span>
           <ChevronDown size={13} />
         </button>
         {panel}
