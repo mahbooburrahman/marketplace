@@ -81,7 +81,7 @@ async function metaFor(path: string, site: any): Promise<Meta> {
   let m = path.match(/^\/item\/([a-z0-9-]{3,120})$/);
   if (m) {
     const l = await one<any>(
-      `SELECT l.id, l.title, l.description, l.price, l.currency, l.condition, l.location, l.status, l.slug, l.published_at,
+      `SELECT l.id, l.title, l.description, l.price, l.currency, l.condition, l.location, l.status, l.slug, l.published_at, l.seller_id, l.category_id,
               c.name AS category, c.slug AS category_slug, COALESCE(NULLIF(p.display_name,''), p.full_name) AS seller,
               (SELECT path FROM listing_images i WHERE i.listing_id=l.id ORDER BY sort_order LIMIT 1) AS image
          FROM listings l JOIN categories c ON c.id=l.category_id JOIN users u ON u.id=l.seller_id LEFT JOIN user_profiles p ON p.user_id=l.seller_id
@@ -92,6 +92,15 @@ async function metaFor(path: string, site: any): Promise<Meta> {
     const price = money(l.currency, l.price);
     const url = `${config.appUrl}/item/${l.slug}`;
     const image = abs(publicUrl(l.image));
+    const related = await q<any>(
+      `SELECT l2.slug, l2.title, l2.price, l2.currency FROM listings l2 JOIN users u2 ON u2.id=l2.seller_id
+        WHERE l2.category_id=$1 AND l2.id<>$2 AND l2.status='published' AND l2.deleted_at IS NULL AND u2.status='approved'
+        ORDER BY (split_part(l2.location, ',', 1) = $3) DESC, l2.published_at DESC LIMIT 6`,
+      [l.category_id, l.id, cityName(l.location ?? '')],
+    );
+    const condLabel: Record<string, string> = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair', for_parts: 'For parts or repair' };
+    const city = cityName(l.location ?? '');
+    const posted = l.published_at ? new Date(l.published_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
     const conditionMap: Record<string, string> = { new: 'NewCondition', like_new: 'UsedCondition', good: 'UsedCondition', fair: 'UsedCondition', for_parts: 'DamagedCondition' };
     return {
       title: `${l.title} — ${price} | ${name}`,
@@ -120,7 +129,12 @@ async function metaFor(path: string, site: any): Promise<Meta> {
         },
         breadcrumb([[name, '/'], [l.category, `/category/${l.category_slug}`], [l.title, `/item/${l.slug}`]]),
       ],
-      body: `<h1>${escapeHtml(l.title)}</h1><p>${escapeHtml(price)} — ${escapeHtml(l.location)}</p><p>${escapeHtml(strip(l.description, 2000))}</p>`,
+      body: `<h1>${e(l.title)}</h1><p>${e(price)} — ${e(l.location)}</p>`
+        + `<h2>Item details</h2><ul><li>Condition: ${e(condLabel[l.condition] ?? 'Used')}</li><li>Category: <a href="/category/${e(l.category_slug)}">${e(l.category)}</a></li>`
+        + `<li>Location: ${allAreas(site).some((a) => a.slug === citySlug(l.location ?? '')) ? `<a href="/city/${e(citySlug(l.location ?? ''))}">${e(city)}, Canada</a>` : `${e(city)}, Canada`}</li>${posted ? `<li>Listed: ${e(posted)}</li>` : ''}`
+        + `<li>Seller: <a href="/seller/${e(l.seller_id)}">${e(l.seller ?? 'Seller')}</a>${l.status === 'sold' ? ' — this item has been sold' : ''}</li></ul>`
+        + `<h2>Description</h2><p>${e(strip(l.description, 2000))}</p>`
+        + (related.length ? `<h2>More ${e(l.category)} on ${e(name)}</h2><ul>${related.map((r: any) => `<li><a href="/item/${e(r.slug)}">${e(r.title)} — ${e(money(r.currency, r.price))}</a></li>`).join('')}</ul>` : ''),
     };
   }
 
