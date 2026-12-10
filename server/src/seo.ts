@@ -334,7 +334,9 @@ export async function sitemap(_req: Request, res: Response, next: NextFunction) 
   }
 }
 
-const PRIVATE_DISALLOW = ['Disallow: /api/', 'Disallow: /dashboard', 'Disallow: /admin', 'Disallow: /messages', 'Disallow: /login', 'Disallow: /register'];
+// The public pages load their content from /api (listings, settings, guides). Googlebot must be able to read those
+// public endpoints to render a page, so only the private API areas are blocked, not /api/ as a whole.
+const PRIVATE_DISALLOW = ['Disallow: /api/auth', 'Disallow: /api/my/', 'Disallow: /api/seller/', 'Disallow: /api/chat', 'Disallow: /api/account', 'Disallow: /api/admin', 'Disallow: /api/webhooks', 'Disallow: /dashboard', 'Disallow: /admin', 'Disallow: /messages', 'Disallow: /login', 'Disallow: /register'];
 // Search and AI answer engines are welcome to read public pages (private areas stay blocked).
 const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'DuckDuckBot'];
 
