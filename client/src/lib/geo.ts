@@ -30,6 +30,15 @@ const km = (a: [number, number], b: [number, number]) => {
 export const readCity = () => {
   try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; }
 };
+export const RADIUS_OPTIONS = [5, 10, 15, 25, 50] as const;
+const RKEY = 'mk_radius';
+export const readRadius = () => {
+  try { return localStorage.getItem(RKEY) ?? ''; } catch { return ''; }
+};
+export function saveRadius(v: string) {
+  try { if (v) localStorage.setItem(RKEY, v); else localStorage.removeItem(RKEY); } catch { /* ignore */ }
+  window.dispatchEvent(new Event(EVT));
+}
 export function saveCity(v: string) {
   try { localStorage.setItem(KEY, v); } catch { /* ignore */ }
   window.dispatchEvent(new Event(EVT));
@@ -55,8 +64,9 @@ export function nearestLocation(lat: number, lng: number, locations: string[]) {
  */
 export function useCity(locations: string[] | undefined) {
   const [raw, setRaw] = useState(readCity());
+  const [radiusRaw, setRadiusRaw] = useState(readRadius());
   useEffect(() => {
-    const sync = () => setRaw(readCity());
+    const sync = () => { setRaw(readCity()); setRadiusRaw(readRadius()); };
     window.addEventListener(EVT, sync);
     window.addEventListener('storage', sync);
     return () => { window.removeEventListener(EVT, sync); window.removeEventListener('storage', sync); };
@@ -75,7 +85,9 @@ export function useCity(locations: string[] | undefined) {
 
   const setCity = useCallback((v: string) => saveCity(v || 'all'), []);
   const city = raw === 'all' ? '' : raw;
-  return { city, near: city, setCity, detecting: !raw };
+  // Distance only means something once a city is known.
+  const radius = city ? radiusRaw : '';
+  return { city, near: city, setCity, radius, setRadius: saveRadius, detecting: !raw };
 }
 
 /** Greater Toronto Area cities that always have a city page (even if the admin has not added them to the location list). */

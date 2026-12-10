@@ -58,9 +58,9 @@ const HOME_FAQ: [string, string][] = [
 export default function Home() {
   const { settings, categories } = useSettings();
   const { user } = useAuth();
-  const { near } = useCity(settings?.site.locations);
+  const { near, radius } = useCity(settings?.site.locations);
   usePageMeta('Buy & Sell in the GTA — Toronto, Mississauga, Brampton', 'Free local classifieds for the Greater Toronto Area: buy and sell electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.');
-  const { data, error, loading, reload } = useFetch<HomeData>(`/api/listings/home${near ? `?near=${encodeURIComponent(near)}` : ''}`);
+  const { data, error, loading, reload } = useFetch<HomeData>(`/api/listings/home${near ? `?near=${encodeURIComponent(near)}${radius ? `&around=${encodeURIComponent(near)}&radius=${radius}` : ''}` : ''}`);
   const [recent, setRecent] = useState<L[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
 
@@ -97,7 +97,7 @@ export default function Home() {
           <>
             <ProductRow title="Featured picks" to="/search?featured=1" items={data.featured} />
 
-            {data.recent.length ? <ProductRow title="Just listed near you" to="/search?sort=newest" items={data.recent} /> : (
+            {data.recent.length ? <ProductRow title="Just listed near you" to={radius && near ? `/search?sort=newest&around=${encodeURIComponent(near)}&radius=${radius}` : '/search?sort=newest'} items={data.recent} /> : (
               <Section title="Recently added" icon={Clock}><div className="card"><EmptyState title="No listings yet" body="Listings appear here as soon as our team approves them." /></div></Section>
             )}
 

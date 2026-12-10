@@ -35,6 +35,23 @@ const cityPattern = (near?: string) => {
   return city.length >= 2 ? `${likeEscape(city)}%` : null;
 };
 
+/** Where a distance search starts from: GPS lat/lng, or the centre of a named city. */
+async function resolveOrigin(f: { lat?: number; lng?: number; around?: string }) {
+  if (f.lat !== undefined && f.lng !== undefined) return { lat: f.lat, lng: f.lng };
+  if (f.around) {
+    const c = await one<{ lat: number; lng: number }>('SELECT lat, lng FROM city_coords WHERE name_key = lower(trim(split_part($1, \',\', 1)))', [f.around]);
+    if (c) return { lat: c.lat, lng: c.lng };
+  }
+  return null;
+}
+
+/** SQL for the distance in km from the origin to a listing's city centre (NULL when the city is unknown). */
+function distanceExpr(origin: { lat: number; lng: number }, push: (v: unknown) => string) {
+  const la = `${push(origin.lat)}::float8`;
+  const ln = `${push(origin.lng)}::float8`;
+  return `(SELECT 6371 * 2 * asin(least(1, sqrt(power(sin(radians(cc.lat - ${la}) / 2), 2) + cos(radians(${la})) * cos(radians(cc.lat)) * power(sin(radians(cc.lng - ${ln}) / 2), 2)))) FROM city_coords cc WHERE cc.name_key = lower(trim(split_part(l.location, ',', 1))))`;
+}
+
 /** GET /api/listings — public search with filters, sorting and pagination. */
 r.get(
   '/',
@@ -65,19 +82,10 @@ r.get(
     if (f.seller) where.push(`l.seller_id = ${p(f.seller)}`);
 
     // Distance filter (city-level: each listing is placed at the centre of its city).
-    let origin: { lat: number; lng: number } | null = null;
-    if (f.radius) {
-      if (f.lat !== undefined && f.lng !== undefined) origin = { lat: f.lat, lng: f.lng };
-      else if (f.around) {
-        const c = await one<{ lat: number; lng: number }>('SELECT lat, lng FROM city_coords WHERE name_key = lower(trim(split_part($1, \',\', 1)))', [f.around]);
-        if (c) origin = { lat: c.lat, lng: c.lng };
-      }
-    }
+    const origin = f.radius ? await resolveOrigin(f) : null;
     let distSql = '';
     if (origin && f.radius) {
-      const la = `${p(origin.lat)}::float8`;
-      const ln = `${p(origin.lng)}::float8`;
-      distSql = `(SELECT 6371 * 2 * asin(least(1, sqrt(power(sin(radians(cc.lat - ${la}) / 2), 2) + cos(radians(${la})) * cos(radians(cc.lat)) * power(sin(radians(cc.lng - ${ln}) / 2), 2)))) FROM city_coords cc WHERE cc.name_key = lower(trim(split_part(l.location, ',', 1))))`;
+      distSql = distanceExpr(origin, p);
       where.push(`${distSql} <= ${p(f.radius)}::float8`);
     }
 
@@ -118,11 +126,21 @@ r.get(
     const nearPat = cityPattern(typeof req.query.near === 'string' ? req.query.near.slice(0, 80) : undefined);
     if (nearPat) base.push(nearPat);
     const nearFirst = nearPat ? `(l.location ILIKE $${base.length}) DESC, ` : '';
+    // Optional distance filter from the header ("within X km of my city").
+    const hq = z.object({ lat: z.coerce.number().min(-90).max(90).optional(), lng: z.coerce.number().min(-180).max(180).optional(), around: z.string().trim().max(80).optional(), radius: z.coerce.number().min(1).max(500).optional() }).safeParse(req.query);
+    const hf = hq.success ? hq.data : {};
+    const hOrigin = hf.radius ? await resolveOrigin(hf) : null;
+    let distCond = '';
+    if (hOrigin && hf.radius) {
+      const pushBase = (v: unknown) => { base.push(v); return `$${base.length}`; };
+      const d = distanceExpr(hOrigin, pushBase);
+      distCond = ` AND ${d} <= ${pushBase(hf.radius)}::float8`;
+    }
 
     const [featured, recent, popularCats, sellers] = await Promise.all([
-      q(`SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE} AND l.is_featured AND (l.featured_until IS NULL OR l.featured_until > now())
+      q(`SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE} AND l.is_featured AND (l.featured_until IS NULL OR l.featured_until > now())${distCond}
          ORDER BY ${nearFirst}l.published_at DESC LIMIT 8`, base),
-      q(`SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE} ORDER BY ${nearFirst}l.published_at DESC LIMIT 12`, base),
+      q(`SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE}${distCond} ORDER BY ${nearFirst}l.published_at DESC LIMIT 12`, base),
       q(`SELECT c.id, c.name, c.slug, c.icon, c.image_path, count(l.id)::int AS listing_count
            FROM categories c
            LEFT JOIN listings l ON l.category_id = c.id AND l.status='published' AND l.deleted_at IS NULL
@@ -144,14 +162,14 @@ r.get(
         `SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE}
            AND l.category_id IN (SELECT l2.category_id FROM favorites f JOIN listings l2 ON l2.id=f.listing_id WHERE f.user_id=$1)
            AND NOT EXISTS (SELECT 1 FROM favorites f WHERE f.user_id=$1 AND f.listing_id=l.id)
-           AND l.seller_id <> $1
+           AND l.seller_id <> $1${distCond}
          ORDER BY ${nearFirst}l.view_count DESC, l.published_at DESC LIMIT 8`,
         base,
       );
     }
     if (recommended.length < 4) {
       recommended = await q(
-        `SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE} AND l.published_at > now() - interval '60 days'
+        `SELECT ${card} ${CARD_FROM} WHERE ${PUBLIC_WHERE} AND l.published_at > now() - interval '60 days'${distCond}
          ORDER BY ${nearFirst}l.view_count DESC, l.published_at DESC LIMIT 8`,
         base,
       );

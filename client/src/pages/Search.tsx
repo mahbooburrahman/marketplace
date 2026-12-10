@@ -38,17 +38,19 @@ export default function Search() {
     cat ? `Browse ${cat.name.toLowerCase()} for sale${cityLoc ? ` in ${cityLoc}` : ''}.` : cityLoc ? `Buy and sell locally in ${cityLoc}.` : undefined,
   );
 
-  const { near } = useCity(settings?.site.locations);
+  const { near, radius: hdrRadius } = useCity(settings?.site.locations);
+  // The distance chosen in the top bar applies unless the page itself already picked a place or distance.
+  const useHeader = !!(near && hdrRadius && !cityLoc && !params.get('radius') && !params.get('around') && !params.get('location') && !params.get('lat'));
   const filters = {
     q,
     category,
     subcategory: params.get('subcategory') ?? '',
     location: params.get('location') ?? cityLoc,
-    around: params.get('around') ?? '',
+    around: params.get('around') ?? (useHeader ? near : ''),
     lat: params.get('lat') ?? '',
     lng: params.get('lng') ?? '',
-    radius: params.get('radius') ?? '',
-    sort: params.get('sort') ?? (params.get('radius') ? 'distance' : q ? 'relevance' : 'newest'),
+    radius: params.get('radius') ?? (useHeader ? hdrRadius : ''),
+    sort: params.get('sort') ?? (params.get('radius') || useHeader ? 'distance' : q ? 'relevance' : 'newest'),
     featured: params.get('featured') ?? '',
     page: params.get('page') ?? '1',
   };
