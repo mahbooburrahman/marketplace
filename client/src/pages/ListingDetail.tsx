@@ -286,19 +286,19 @@ export default function ListingDetail() {
 function PriceBlock({ l, onShare }: { l: D; onShare: () => void }) {
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-extrabold leading-tight break-words">{l.title}</h1>
-        <div className="flex gap-1 shrink-0">
-          <button onClick={onShare} aria-label="Share" className="size-10 rounded-full hover:bg-stone-100 grid place-items-center"><Share2 size={18} /></button>
+      <h1 className="text-xl sm:text-2xl font-extrabold leading-tight break-words">{l.title}</h1>
+      <p className={`mt-2 text-3xl font-extrabold ${l.status === 'sold' ? 'text-muted line-through decoration-2' : 'text-brand-dark'}`}>{money(l.price, l.currency)}</p>
+      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+          {l.negotiable && <span className="inline-flex items-center gap-1 font-semibold text-ink-2"><Tag size={14} /> Negotiable</span>}
+          {l.status !== 'published' && <StatusBadge status={l.status} kind="listing" />}
+          <span className="inline-flex items-center gap-1"><MapPin size={14} /> {l.location}</span>
+          <span className="inline-flex items-center gap-1"><Clock size={14} /> {timeAgo(l.published_at ?? l.created_at)}</span>
+        </div>
+        <div className="flex gap-1 shrink-0 -my-1.5">
+          <button onClick={onShare} aria-label="Share" className="size-10 rounded-full hover:bg-stone-100 grid place-items-center text-ink"><Share2 size={18} /></button>
           {!l.is_owner && <FavoriteButton listingId={l.id} initial={l.is_favorite} className="size-10 hover:bg-stone-100" />}
         </div>
-      </div>
-      <p className={`mt-2 text-3xl font-extrabold ${l.status === 'sold' ? 'text-muted line-through decoration-2' : 'text-brand-dark'}`}>{money(l.price, l.currency)}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-        {l.negotiable && <span className="inline-flex items-center gap-1 font-semibold text-ink-2"><Tag size={14} /> Negotiable</span>}
-        {l.status !== 'published' && <StatusBadge status={l.status} kind="listing" />}
-        <span className="inline-flex items-center gap-1"><MapPin size={14} /> {l.location}</span>
-        <span className="inline-flex items-center gap-1"><Clock size={14} /> {timeAgo(l.published_at ?? l.created_at)}</span>
       </div>
     </div>
   );
