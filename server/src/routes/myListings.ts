@@ -11,6 +11,7 @@ import { slugify } from '../lib/security.js';
 import { getSettings } from '../lib/settings.js';
 import { notify, notifyAdmins } from '../lib/notify.js';
 import { audit } from '../lib/audit.js';
+import { suggestListing } from '../lib/seoText.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -73,6 +74,26 @@ async function ownListing(id: string, userId: string) {
   if (!l || l.seller_id !== userId) throw notFound('Listing not found.');
   return l;
 }
+
+/** POST /api/my/listings/suggest — SEO-friendly title/description suggestions while the seller is typing. */
+r.post(
+  '/suggest',
+  writeLimiter,
+  ah(async (req, res) => {
+    const b = parse(
+      z.object({
+        title: z.string().trim().max(200).default(''),
+        description: z.string().trim().max(5000).default(''),
+        condition: z.enum(CONDITIONS).default('good'),
+        location: z.string().trim().max(80).default(''),
+        category_id: z.preprocess((v) => (v === '' || v === null ? undefined : v), uuid.optional()),
+      }),
+      req.body,
+    );
+    const cat = b.category_id ? await one<{ name: string }>('SELECT name FROM categories WHERE id=$1', [b.category_id]) : null;
+    res.json(suggestListing({ title: b.title, description: b.description, condition: b.condition, location: b.location, category: cat?.name ?? null }));
+  }),
+);
 
 /** GET /api/my/listings */
 r.get(

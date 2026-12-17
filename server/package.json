@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/index.ts",
-    "build": "esbuild src/index.ts src/migrate.ts src/seed.ts --bundle --platform=node --target=node20 --format=esm --packages=external --outdir=dist --sourcemap",
+    "build": "esbuild src/index.ts src/migrate.ts src/seed.ts src/optimize-listings.ts --bundle --platform=node --target=node20 --format=esm --packages=external --outdir=dist --sourcemap",
     "start": "node dist/index.js",
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed.ts",
     "test:workflows": "tsx tests/workflows.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate:prod": "node dist/migrate.js",
+    "optimize:prod": "node dist/optimize-listings.js",
     "seed:prod": "node dist/seed.js",
     "dev:test": "cross-env DEV_OUTBOX=true RATE_LIMIT_RELAXED=true tsx src/index.ts",
     "db": "node scripts/localdb.mjs"

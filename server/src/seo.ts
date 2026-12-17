@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { escapeHtml } from './lib/security.js';
 import { getSettings } from './lib/settings.js';
 import { publicUrl } from './lib/storage.js';
+import { pageTitle, metaDescription } from './lib/seoText.js';
 import { GTA_AREAS, GUIDES, cityContent, categoryContent, guideBySlug, gtaBySlug, type PageContent, type Faq } from './seoContent.js';
 
 /**
@@ -103,8 +104,8 @@ async function metaFor(path: string, site: any): Promise<Meta> {
     const posted = l.published_at ? new Date(l.published_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
     const conditionMap: Record<string, string> = { new: 'NewCondition', like_new: 'UsedCondition', good: 'UsedCondition', fair: 'UsedCondition', for_parts: 'DamagedCondition' };
     return {
-      title: `${l.title} — ${price} | ${name}`,
-      description: strip(`${l.title} for sale in ${l.location}, Canada — ${price}. ${l.description}`),
+      title: pageTitle({ title: l.title, description: l.description, condition: l.condition, location: l.location ?? '', price }, name),
+      description: metaDescription({ title: l.title, description: l.description, condition: l.condition, location: l.location ?? '', price }, name),
       canonical: url,
       image,
       type: 'product',
