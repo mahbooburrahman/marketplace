@@ -74,18 +74,29 @@ export default function ListingForm() {
     return <Notice tone="red" icon={AlertTriangle} title={`This listing is ${status} and can't be edited.`} action={<Link to="/dashboard/listings" className="btn btn-outline btn-sm">Back to my listings</Link>} />;
   }
 
-  type Suggestion = { title: string; description: string; tips: string[]; titleChanged: boolean; descriptionChanged: boolean };
+  type Suggestion = { title: string; titles: string[]; keywords: string[]; description: string; tips: string[]; ai: boolean };
   const [sugg, setSugg] = useState<Suggestion | null>(null);
+  const [suggFor, setSuggFor] = useState<'titles' | 'description' | null>(null);
   const [suggBusy, setSuggBusy] = useState(false);
-  const getSuggestion = async () => {
+  const [det, setDet] = useState({ brand: '', size: '', colour: '', included: '', reason: '' });
+  const getSuggestion = async (which: 'titles' | 'description') => {
     setSuggBusy(true);
+    if (which === 'titles') setSuggFor('titles');
     try {
-      setSugg(await api.post<Suggestion>('/api/my/listings/suggest', { title: f.title, description: f.description, condition: f.condition, location: f.location, category_id: f.category_id }));
+      const r = await api.post<Suggestion>('/api/my/listings/suggest', { title: f.title, description: f.description, condition: f.condition, location: f.location, category_id: f.category_id, details: det, want: which });
+      setSugg(r);
+      setSuggFor(which);
     } catch (e) {
       toast(errMsg(e), 'error');
+      setSuggFor(null);
     } finally {
       setSuggBusy(false);
     }
+  };
+  const addWord = (w: string) => {
+    const t = f.title.trim();
+    if (new RegExp(`\\b${w}\\b`, 'i').test(t) || t.length + w.length + 1 > 120) return;
+    set('title', `${t} ${w.charAt(0).toUpperCase() + w.slice(1)}`);
   };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const addFiles = (files: FileList | null) => {
@@ -199,6 +210,36 @@ export default function ListingForm() {
           <section className="card p-5 sm:p-6 space-y-4">
             <h2 className="font-bold text-lg">Details</h2>
             <Field label="Title" required error={errors.title} hint={`${f.title.length}/120`}><Input value={f.title} onChange={(e) => set('title', e.target.value)} maxLength={120} invalid={!!errors.title} placeholder="e.g. iPhone 13, 128 GB, blue" /></Field>
+            <div className="-mt-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" loading={suggBusy && suggFor === 'titles'} disabled={f.title.trim().length < 3 || suggBusy} onClick={() => getSuggestion('titles')}>
+                  <Sparkles size={15} className="text-brand" /> Suggest titles
+                </Button>
+                <span className="text-xs text-muted">{f.title.trim().length < 3 ? 'Type a few words about your item first.' : 'Pick a better title from the list.'}</span>
+              </div>
+              {suggFor === 'titles' && sugg && !suggBusy && (
+                <div className="rounded-lg border border-brand/30 bg-brand-soft/40 p-3 text-sm space-y-2">
+                  <p className="text-xs font-semibold text-muted">Choose a title{sugg.ai ? '' : ' (basic suggestions)'}</p>
+                  <ul className="space-y-1.5">
+                    {sugg.titles.map((t) => (
+                      <li key={t}>
+                        <button type="button" onClick={() => { set('title', t); setSuggFor(null); }} className="w-full text-left rounded-md bg-white border border-line hover:border-brand px-3 py-2 break-words">{t}</button>
+                      </li>
+                    ))}
+                  </ul>
+                  {sugg.keywords?.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-muted mb-1">Words buyers search for on Google — tap the ones that really describe your item</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {sugg.keywords.map((w) => <button key={w} type="button" onClick={() => addWord(w)} className="chip">+ {w}</button>)}
+                      </div>
+                    </div>
+                  )}
+                  {sugg.tips.length > 0 && <ul className="list-disc pl-5 text-xs text-ink-2 space-y-0.5">{sugg.tips.slice(0, 3).map((t) => <li key={t}>{t}</li>)}</ul>}
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setSuggFor(null)}>Close</Button>
+                </div>
+              )}
+            </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Category" required error={errors.category_id}>
                 <Select value={f.category_id} onChange={(e) => setF((x) => ({ ...x, category_id: e.target.value, subcategory_id: '' }))} invalid={!!errors.category_id}>
@@ -216,31 +257,32 @@ export default function ListingForm() {
             <Field label="Description" required error={errors.description} hint={`${f.description.length}/5000 — include condition, age, what's included and why you're selling.`}>
               <Textarea rows={7} value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={5000} invalid={!!errors.description} />
             </Field>
-            <div className="rounded-xl border border-brand/30 bg-brand-soft/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-sm flex items-center gap-1.5"><Sparkles size={16} className="text-brand" /> Get more buyers with a Google-friendly title and description</p>
-                  <p className="text-xs text-muted">We suggest a clear title and a well-structured description. You choose what to use.</p>
-                </div>
-                <Button type="button" variant="outline" size="sm" loading={suggBusy} disabled={f.title.trim().length < 3} onClick={getSuggestion}>Suggest improvements</Button>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={f.title.trim().length < 3} onClick={() => { setSugg(null); setSuggFor('description'); }}>
+                  <Sparkles size={15} className="text-brand" /> Write description for me
+                </Button>
+                <span className="text-xs text-muted">{f.title.trim().length < 3 ? 'Enter a title first.' : 'Answer a few quick questions and we build the description.'}</span>
               </div>
-              {sugg && (
-                <div className="space-y-3 text-sm">
-                  {sugg.tips.length > 0 && <ul className="list-disc pl-5 text-ink-2 space-y-1">{sugg.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
-                  <div className="rounded-lg bg-white border border-line p-3">
-                    <p className="text-xs font-semibold text-muted mb-1">Suggested title</p>
-                    <p className="font-semibold break-words">{sugg.title}</p>
-                    {sugg.titleChanged
-                      ? <Button type="button" size="sm" className="mt-2" onClick={() => { set('title', sugg.title); setSugg((x) => (x ? { ...x, titleChanged: false } : x)); }}>Use this title</Button>
-                      : <p className="mt-1 text-xs text-muted">Your title already looks good.</p>}
+              {suggFor === 'description' && (
+                <div className="rounded-lg border border-brand/30 bg-brand-soft/40 p-3 text-sm space-y-3">
+                  <p className="text-xs font-semibold text-muted">Fill in what you know (all optional). Only what you write is used.</p>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <Input value={det.brand} onChange={(e) => setDet((d) => ({ ...d, brand: e.target.value }))} placeholder="Brand (e.g. Bedsure)" maxLength={100} />
+                    <Input value={det.size} onChange={(e) => setDet((d) => ({ ...d, size: e.target.value }))} placeholder="Size or model (e.g. Queen, 90x90 in)" maxLength={100} />
+                    <Input value={det.colour} onChange={(e) => setDet((d) => ({ ...d, colour: e.target.value }))} placeholder="Colour" maxLength={60} />
+                    <Input value={det.included} onChange={(e) => setDet((d) => ({ ...d, included: e.target.value }))} placeholder="What's included (e.g. box, charger)" maxLength={200} />
                   </div>
-                  {sugg.description && (
-                    <div className="rounded-lg bg-white border border-line p-3">
-                      <p className="text-xs font-semibold text-muted mb-1">Suggested description</p>
-                      <p className="whitespace-pre-line break-words max-h-48 overflow-auto">{sugg.description}</p>
-                      {sugg.descriptionChanged
-                        ? <Button type="button" size="sm" className="mt-2" onClick={() => { set('description', sugg.description); setSugg((x) => (x ? { ...x, descriptionChanged: false } : x)); }}>Use this description</Button>
-                        : <p className="mt-1 text-xs text-muted">Already in use.</p>}
+                  <Input value={det.reason} onChange={(e) => setDet((d) => ({ ...d, reason: e.target.value }))} placeholder="Reason for selling (e.g. moving, upgraded)" maxLength={150} />
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" loading={suggBusy} onClick={() => getSuggestion('description')}>Create description</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setSuggFor(null)}>Close</Button>
+                  </div>
+                  {sugg && sugg.description && !suggBusy && (
+                    <div>
+                      <p className="text-xs font-semibold text-muted mb-1">Suggested description — check it and edit anything that isn&apos;t right</p>
+                      <p className="whitespace-pre-line break-words max-h-56 overflow-auto bg-white rounded-md border border-line p-2.5">{sugg.description}</p>
+                      <Button type="button" size="sm" className="mt-2" onClick={() => { set('description', sugg.description); setSuggFor(null); }}>Use this description</Button>
                     </div>
                   )}
                 </div>

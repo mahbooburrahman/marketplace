@@ -12,6 +12,8 @@ import { getSettings } from '../lib/settings.js';
 import { notify, notifyAdmins } from '../lib/notify.js';
 import { audit } from '../lib/audit.js';
 import { suggestListing } from '../lib/seoText.js';
+import { aiAllowed, aiEnabled, aiListingText } from '../lib/aiText.js';
+import { searchKeywords } from '../lib/googleSuggest.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -87,11 +89,24 @@ r.post(
         condition: z.enum(CONDITIONS).default('good'),
         location: z.string().trim().max(80).default(''),
         category_id: z.preprocess((v) => (v === '' || v === null ? undefined : v), uuid.optional()),
+        details: z.object({ brand: z.string().trim().max(100).optional(), size: z.string().trim().max(100).optional(), colour: z.string().trim().max(60).optional(), included: z.string().trim().max(200).optional(), reason: z.string().trim().max(150).optional() }).default({}),
+        want: z.enum(['titles', 'description']).default('titles'),
       }),
       req.body,
     );
     const cat = b.category_id ? await one<{ name: string }>('SELECT name FROM categories WHERE id=$1', [b.category_id]) : null;
-    res.json(suggestListing({ title: b.title, description: b.description, condition: b.condition, location: b.location, category: cat?.name ?? null }));
+    const input = { title: b.title, description: b.description, condition: b.condition, location: b.location, category: cat?.name ?? null, details: b.details };
+    const base = { ...suggestListing(input), keywords: b.want === 'titles' && b.title.length >= 3 ? await searchKeywords(b.title).catch(() => []) : [] };
+    // With an AI key configured, ask for real product-specific titles and description; otherwise (or on any failure) use the rule-based ones.
+    if (aiEnabled() && b.title.length >= 3 && aiAllowed(req.user!.id)) {
+      const ai = await aiListingText({ ...input, city: b.location.split(',')[0]!.trim() });
+      if (ai) {
+        const titles = ai.titles.length ? ai.titles : base.titles;
+        const description = ai.description || base.description;
+        return res.json({ ...base, titles, title: titles[0] ?? base.title, description, descriptionChanged: description !== b.description, ai: true });
+      }
+    }
+    res.json(base);
   }),
 );
 

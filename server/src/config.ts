@@ -47,5 +47,10 @@ export const config = {
     password: process.env.ADMIN_PASSWORD ?? '',
     name: process.env.ADMIN_NAME ?? 'Site Administrator',
   },
+  ai: {
+    // Optional: AI-written titles/descriptions for sellers. Leave ANTHROPIC_API_KEY empty to use the built-in rule-based suggestions.
+    apiKey: process.env.ANTHROPIC_API_KEY ?? '',
+    model: process.env.AI_MODEL ?? 'claude-haiku-5-5',
+  },
   listingLifetimeDaysDefault: 30,
 };

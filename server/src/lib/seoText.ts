@@ -111,7 +111,8 @@ function parse(desc: string): Parsed {
   return out;
 }
 
-export type ListingText = { title: string; description: string; condition: string; location: string; category?: string | null };
+export type Details = { brand?: string; size?: string; colour?: string; included?: string; reason?: string };
+export type ListingText = { title: string; description: string; condition: string; location: string; category?: string | null; details?: Details };
 
 /** Descriptions we have already rewritten carry this marker, so the clean-up never runs twice. */
 export const OPTIMISED_MARK = 'Key details:';
@@ -131,6 +132,12 @@ export function buildDescription(l: ListingText): string {
   const nn = (x: string) => x.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
   const condNotes = p.condition.filter((c) => nn(c) !== nn(cond) && nn(c) !== 'brand new' && nn(c) !== 'new');
   lines.push(`- Condition: ${cond}${condNotes.length ? ` (${condNotes.join('. ').replace(/[.!]+$/, '')})` : ''}`);
+  const d = l.details ?? {};
+  if (d.brand?.trim()) lines.push(`- Brand: ${squash(d.brand)}`);
+  if (d.size?.trim()) lines.push(`- Size / model: ${squash(d.size)}`);
+  if (d.colour?.trim()) lines.push(`- Colour: ${squash(d.colour)}`);
+  if (d.included?.trim()) lines.push(`- What's included: ${squash(d.included)}`);
+  if (d.reason?.trim()) lines.push(`- Reason for selling: ${squash(d.reason)}`);
   if (p.availability.length) lines.push(`- Availability: ${p.availability.map((a) => capFirst(a.replace(/\s+on first come first serve basis/i, '').replace(/,\s*$/, ''))).join('. ')}`);
   if (short.toLowerCase() !== squash(l.title).toLowerCase()) lines.push(`- Full product name: ${squash(l.title)}`);
   lines.push(`- Pickup: ${p.pickup ? `${p.pickup}, ${city}` : `${city}`}`);
@@ -170,7 +177,19 @@ export function metaDescription(l: ListingText & { price: string }, site: string
   return squash(`${lead}${room > 25 && detail ? ' ' + stripText(detail, room) : ''}${tail}`).slice(0, 200);
 }
 
-export type Suggestion = { title: string; description: string; tips: string[]; titleChanged: boolean; descriptionChanged: boolean };
+export type Suggestion = { title: string; titles: string[]; description: string; tips: string[]; titleChanged: boolean; descriptionChanged: boolean; ai: boolean };
+
+/** A few different, valid title options (used when no AI is configured). */
+export function titleOptions(l: ListingText): string[] {
+  const base = shortTitle(l.title, 70);
+  const prefix: Record<string, string> = { new: 'Brand New', like_new: 'Like New', for_parts: 'For Parts' };
+  const out = [base];
+  if (prefix[l.condition] && !new RegExp(prefix[l.condition]!, 'i').test(base)) out.push(shortTitle(`${prefix[l.condition]} ${base}`, 70));
+  const city = cityOf(l.location);
+  if (city) out.push(shortTitle(`${shortTitle(base, 60)} – ${city}`, 70));
+  if (l.category && !new RegExp(l.category, 'i').test(base)) out.push(shortTitle(`${shortTitle(base, 55)} | ${l.category}`, 70));
+  return [...new Set(out.filter((t) => t.length >= 3))];
+}
 
 /** Suggestions for a seller who is typing a new listing. */
 export function suggestListing(l: ListingText): Suggestion {
@@ -185,5 +204,5 @@ export function suggestListing(l: ListingText): Suggestion {
   if (rawDesc.length < 120) tips.push('Longer descriptions rank better and sell faster. Add brand, size or model, colour, age, what is included and why you are selling.');
   if (!/\b\d/.test(rawTitle + ' ' + rawDesc)) tips.push('Add at least one measurement or model number; buyers search for those.');
   const description = rawDesc.length >= 3 ? buildDescription({ ...l, title }) : '';
-  return { title, description, tips, titleChanged: title !== rawTitle, descriptionChanged: description !== rawDesc && description !== '' };
+  return { title, titles: titleOptions({ ...l, title }), description, tips, titleChanged: title !== rawTitle, descriptionChanged: description !== rawDesc && description !== '', ai: false };
 }
