@@ -128,7 +128,9 @@ export function buildDescription(l: ListingText): string {
   lines.push(`${short} for sale in ${city}. ${cond}.`);
   lines.push('');
   lines.push(OPTIMISED_MARK);
-  lines.push(`- Condition: ${cond}${p.condition.length ? ` (${p.condition.join('. ').replace(/[.!]+$/, '')})` : ''}`);
+  const nn = (x: string) => x.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  const condNotes = p.condition.filter((c) => nn(c) !== nn(cond) && nn(c) !== 'brand new' && nn(c) !== 'new');
+  lines.push(`- Condition: ${cond}${condNotes.length ? ` (${condNotes.join('. ').replace(/[.!]+$/, '')})` : ''}`);
   if (p.availability.length) lines.push(`- Availability: ${p.availability.map((a) => capFirst(a.replace(/\s+on first come first serve basis/i, '').replace(/,\s*$/, ''))).join('. ')}`);
   if (short.toLowerCase() !== squash(l.title).toLowerCase()) lines.push(`- Full product name: ${squash(l.title)}`);
   lines.push(`- Pickup: ${p.pickup ? `${p.pickup}, ${city}` : `${city}`}`);
