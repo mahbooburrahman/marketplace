@@ -203,6 +203,6 @@ export function suggestListing(l: ListingText): Suggestion {
   const rawDesc = (l.description ?? '').trim();
   if (rawDesc.length < 120) tips.push('Longer descriptions rank better and sell faster. Add brand, size or model, colour, age, what is included and why you are selling.');
   if (!/\b\d/.test(rawTitle + ' ' + rawDesc)) tips.push('Add at least one measurement or model number; buyers search for those.');
-  const description = rawDesc.length >= 3 ? buildDescription({ ...l, title }) : '';
+  const description = (rawDesc.length >= 3 || title.length >= 3) ? buildDescription({ ...l, title }) : '';
   return { title, titles: titleOptions({ ...l, title }), description, tips, titleChanged: title !== rawTitle, descriptionChanged: description !== rawDesc && description !== '', ai: false };
 }
