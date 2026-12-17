@@ -5,7 +5,7 @@
 const cache = new Map<string, { at: number; words: string[] }>();
 const TTL = 6 * 3600_000;
 
-const IGNORE = new Set(`near me amazon walmart costco ikea canada canadian price prices cheap cheapest best review reviews how to vs for sale used free with and the of in on a an what is are where buy online store shop stores kijiji facebook marketplace ebay target home depot dollarama canadiantire lowes winners homesense reddit youtube pdf cost cvs sears bed bath beyond near`.split(/\s+/));
+const IGNORE = new Set(`near me amazon walmart costco ikea canada canadian price prices cheap cheapest best review reviews how to vs for sale used free with and the of in on a an what is are where buy online store shop stores kijiji facebook marketplace ebay target home depot dollarama canadiantire lowes winners homesense reddit youtube pdf cost cvs sears bed bath beyond near should get size can does do my your you i it is be have has was were will would could which who why when how not no yes from at by to as or if so than then that this these those there their they them our his her its more most much many any all some other another new old good great like just only also into over under about up out off one two crystal washing wash fit fits cover covers`.split(/\s+/));
 
 const normWords = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s'x.-]/g, ' ').split(/\s+/).filter(Boolean);
 
