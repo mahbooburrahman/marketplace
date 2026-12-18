@@ -194,18 +194,18 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    slug: 'desi-marketplace-in-the-gta',
-    title: 'Buying and Selling South Asian and Desi Goods in the GTA',
-    description: 'Where to find and sell Desi clothing, wedding items, kitchenware, electronics and household goods locally across Mississauga, Brampton, Scarborough and the GTA.',
-    updated: '2026-11-23',
+    slug: 'sell-clothing-and-household-items-in-the-gta',
+    title: 'Buying and Selling Clothing, Wedding Items and Household Goods in the GTA',
+    description: 'Where to find and sell clothing, occasion wear, wedding décor, kitchenware, electronics and household goods locally across Mississauga, Brampton, Scarborough and the GTA.',
+    updated: '2026-12-18',
     sections: [
-      { h: 'A marketplace made for the community', p: ['The GTA is home to one of the largest South Asian communities in Canada, with strong neighbourhoods in Mississauga, Brampton, Scarborough, Markham and beyond. SaudaGo was built so people in these communities can trade directly with each other, close to home.'] },
-      { h: 'Popular categories', p: ['Shoppers commonly look for fashion such as shalwar kameez, sarees, lehengas and jewellery, plus kitchenware, home décor, furniture and electronics. Listing the item type clearly in the title, including common local names, helps buyers find it.'] },
+      { h: 'A marketplace for everyone nearby', p: ['The GTA is one of the most diverse regions in Canada, with busy neighbourhoods in Toronto, Mississauga, Brampton, Scarborough, Markham and beyond. SaudaGo lets neighbours trade directly with each other, close to home, whatever they are looking for.'] },
+      { h: 'Popular categories', p: ['Shoppers commonly look for clothing and jewellery, kitchenware, home décor, furniture and electronics. Naming the item type clearly in the title, including the names people commonly search for, helps buyers find it.'] },
       { h: 'Selling occasion wear and wedding items', p: ['Outfits and décor that were worn or used once often have strong resale value. Photograph the whole outfit and the details, include measurements, and say whether alterations are possible.'] },
       { h: 'Trade with people nearby', p: ['Searching by city or area keeps pickups short. Use the city pages — for example Mississauga, Brampton or Scarborough — to see what has just been posted near you.'] },
     ],
     faq: [
-      { q: 'Can I sell Desi clothing and wedding items on SaudaGo?', a: 'Yes. Post clear photos, measurements and the condition, and buyers across the GTA can message you.' },
+      { q: 'Can I sell clothing and wedding items on SaudaGo?', a: 'Yes. Post clear photos, measurements and the condition, and buyers across the GTA can message you.' },
       { q: 'How do I find sellers near me?', a: 'Use the city pages or the location filter to browse ads in your area.' },
     ],
   },
@@ -244,3 +244,6 @@ export const GUIDES: Guide[] = [
   },
 ];
 export const guideBySlug = new Map(GUIDES.map((g) => [g.slug, g]));
+// The old address of the renamed guide keeps working; its canonical link points to the new address.
+const renamedGuide = guideBySlug.get('sell-clothing-and-household-items-in-the-gta');
+if (renamedGuide) guideBySlug.set('desi-marketplace-in-the-gta', renamedGuide);
