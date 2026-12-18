@@ -6,7 +6,7 @@ import { config } from '../config.js';
  */
 export const aiEnabled = () => !!config.ai.apiKey;
 
-const SYSTEM = `You write marketplace listings for SaudaGo, a local classifieds site for the Toronto / GTA Desi community.
+const SYSTEM = `You write marketplace listings for SaudaGo, a local classifieds site for everyone in the Toronto / GTA.
 Reply with ONLY a JSON object: {"titles": [5 strings], "description": "string"}.
 
 Titles: 40-70 characters, product type and brand first, then size/model/colour. No emoji, no ALL CAPS, no price, no city. The 5 titles must be clearly different from each other.

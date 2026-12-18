@@ -37,7 +37,7 @@ const e = escapeHtml;
 const HOME_FAQ: Faq[] = [
   {
     "q": "What is SaudaGo?",
-    "a": "SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA). It is built for the Desi community and for anyone who wants to buy or sell used and new items close to home."
+    "a": "SaudaGo is a free local marketplace for buying and selling in the Greater Toronto Area (GTA). Find great deals on electronics, furniture, household items and more near you, or list your own items in minutes. It is open to everyone."
   },
   {
     "q": "Which areas does SaudaGo cover?",
@@ -239,7 +239,7 @@ async function metaFor(path: string, site: any): Promise<Meta> {
     return {
       ...base,
       title: `${name} — Buy & Sell in the GTA | Toronto, Mississauga, Brampton`,
-      description: `Free local classifieds for the Greater Toronto Area: buy and sell electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.`,
+      description: `Find great local deals in the GTA or sell your items fast. Free classifieds for electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.`,
       body: `<h1>${e(name)} — buy and sell locally in the Greater Toronto Area</h1><h2>Browse by city</h2><ul>${top.map((a) => `<li><a href="/city/${a.slug}">Buy &amp; sell in ${e(a.name)}</a></li>`).join('')}</ul><h2>Guides</h2><ul>${GUIDES.map((gd) => `<li><a href="/guides/${gd.slug}">${e(gd.title)}</a></li>`).join('')}</ul><h2>Frequently asked questions</h2>${HOME_FAQ.map((f) => `<h3>${e(f.q)}</h3><p>${e(f.a)}</p>`).join('')}`,
       jsonLd: [faqLd(HOME_FAQ), {
         '@context': 'https://schema.org', '@type': 'Organization', name, url: `${config.appUrl}/`,
@@ -354,7 +354,7 @@ export function llmsTxt(_req: Request, res: Response) {
   const lines = [
     '# SaudaGo',
     '',
-    '> SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA), Ontario, Canada. It is built for the Desi community and for anyone buying or selling new and used items nearby. Every listing is reviewed by an administrator and only approved sellers can post.',
+    '> SaudaGo is a free local marketplace for buying and selling in the Greater Toronto Area (GTA), Ontario, Canada. It is open to everyone buying or selling new and used items nearby. Every listing is reviewed by an administrator and only approved sellers can post.',
     '',
     '## Main pages',
     `- [Home](${u}/): latest listings and categories`,

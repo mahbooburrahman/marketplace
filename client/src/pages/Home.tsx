@@ -35,7 +35,7 @@ function Section({ title, icon: I, to, children }: { title: string; icon?: React
 const HOME_FAQ: [string, string][] = [
   [
     "What is SaudaGo?",
-    "SaudaGo is a local online marketplace for buying and selling in the Greater Toronto Area (GTA). It is built for the Desi community and for anyone who wants to buy or sell used and new items close to home."
+    "SaudaGo is a free local marketplace for buying and selling in the Greater Toronto Area (GTA). Find great deals on electronics, furniture, household items and more near you, or list your own items in minutes. It is open to everyone."
   ],
   [
     "Which areas does SaudaGo cover?",
@@ -59,7 +59,7 @@ export default function Home() {
   const { settings, categories } = useSettings();
   const { user } = useAuth();
   const { near, radius } = useCity(settings?.site.locations);
-  usePageMeta('Buy & Sell in the GTA — Toronto, Mississauga, Brampton', 'Free local classifieds for the Greater Toronto Area: buy and sell electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.');
+  usePageMeta('Buy & Sell in the GTA — Toronto, Mississauga, Brampton', 'Find great local deals in the GTA or sell your items fast. Free classifieds for electronics, furniture, household items and more in Toronto, Mississauga, Brampton, Markham and Vaughan.');
   const { data, error, loading, reload } = useFetch<HomeData>(`/api/listings/home${near ? `?near=${encodeURIComponent(near)}${radius ? `&around=${encodeURIComponent(near)}&radius=${radius}` : ''}` : ''}`);
   const [recent, setRecent] = useState<L[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
