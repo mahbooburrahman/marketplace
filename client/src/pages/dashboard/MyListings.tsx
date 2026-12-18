@@ -13,7 +13,7 @@ const TABS = [
   ['draft', 'Drafts'], ['sold', 'Sold'], ['expired', 'Expired'], ['archived', 'Archived'], ['suspended', 'Suspended'],
 ] as const;
 
-interface Row { id: string; slug: string; title: string; sku?: string | null; price: number; currency: string; status: string; status_note: string | null; is_featured: boolean; featured_until: string | null; view_count: number; favorite_count: number; conversation_count: number; image: string | null; updated_at: string; expires_at: string | null }
+interface Row { id: string; slug: string; title: string; sku?: string | null; price: number; currency: string; status: string; status_note: string | null; is_featured: boolean; featured_until: string | null; view_count: number; favorite_count: number; conversation_count: number; image: string | null; created_at: string; updated_at: string; expires_at: string | null }
 
 function Actions({ l, onDone }: { l: Row; onDone: () => void }) {
   const toast = useToast();
@@ -57,6 +57,14 @@ export default function MyListings() {
   const status = params.get('status') ?? '';
   const page = Number(params.get('page') ?? 1);
   const urlSearch = params.get('search') ?? '';
+  const sort = params.get('sort') ?? 'newest';
+  const keep = (over: Record<string, string> = {}) => {
+    const n: Record<string, string> = {};
+    if (status) n.status = status;
+    if (urlSearch) n.search = urlSearch;
+    if (sort !== 'newest') n.sort = sort;
+    return { ...n, ...over };
+  };
   const [text, setText] = useState(urlSearch);
   useEffect(() => {
     if (text.trim() === urlSearch) return;
@@ -64,11 +72,12 @@ export default function MyListings() {
       const next: Record<string, string> = {};
       if (status) next.status = status;
       if (text.trim()) next.search = text.trim();
+      if (sort !== 'newest') next.sort = sort;
       setParams(next);
     }, 350);
     return () => clearTimeout(t);
   }, [text]); // eslint-disable-line
-  const { data, error, loading, reload } = useFetch<{ items: Row[]; total: number; page: number; pages: number }>(`/api/my/listings?status=${status}&page=${page}&search=${encodeURIComponent(urlSearch)}`);
+  const { data, error, loading, reload } = useFetch<{ items: Row[]; total: number; page: number; pages: number }>(`/api/my/listings?status=${status}&page=${page}&search=${encodeURIComponent(urlSearch)}&sort=${sort}`);
 
   return (
     <div>
@@ -77,15 +86,26 @@ export default function MyListings() {
       {!user?.is_seller && (
         <div className="mb-5"><Notice icon={Store} title="Your seller access is not active" action={<Link to="/dashboard/seller" className="btn btn-sm btn-primary">Seller plan</Link>}>You can view your past listings, but creating or editing listings needs an active seller plan.</Notice></div>
       )}
-      <div className="relative mb-3">
+      <div className="flex flex-col sm:flex-row gap-2 mb-3">
+      <div className="relative flex-1">
         <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search my listings by title, SKU or description" aria-label="Search my listings"
           className="w-full h-11 rounded-xl border border-line bg-white pl-10 pr-10 text-sm outline-none focus:border-brand" />
         {text && <button type="button" onClick={() => setText('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 size-8 grid place-items-center rounded-lg hover:bg-stone-100 text-muted"><X size={16} /></button>}
       </div>
+        <select value={sort} onChange={(e) => { const v = e.target.value; const n: Record<string, string> = {}; if (status) n.status = status; if (urlSearch) n.search = urlSearch; if (v !== 'newest') n.sort = v; setParams(n); }} aria-label="Sort listings"
+          className="h-11 rounded-xl border border-line bg-white px-3 text-sm font-medium outline-none focus:border-brand">
+          <option value="newest">Sort: Newest first</option>
+          <option value="oldest">Sort: Oldest first</option>
+          <option value="updated">Sort: Recently edited</option>
+          <option value="price_low">Sort: Price, low to high</option>
+          <option value="price_high">Sort: Price, high to low</option>
+          <option value="title">Sort: Title A–Z</option>
+        </select>
+      </div>
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar mb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
         {TABS.map(([k, v]) => (
-          <button key={k} onClick={() => setParams({ ...(k ? { status: k } : {}), ...(urlSearch ? { search: urlSearch } : {}) })} className={`chip shrink-0 ${status === k ? 'chip-active' : ''}`}>{v}</button>
+          <button key={k} onClick={() => { const n = keep(); delete n.status; delete n.page; setParams(k ? { ...n, status: k } : n); }} className={`chip shrink-0 ${status === k ? 'chip-active' : ''}`}>{v}</button>
         ))}
       </div>
       {loading ? <RowsSkeleton /> : error ? <ErrorState error={error} retry={reload} /> : data!.items.length === 0 ? (
@@ -113,6 +133,7 @@ export default function MyListings() {
                   <span className="flex items-center gap-1"><Eye size={12} /> {l.view_count}</span>
                   <span className="flex items-center gap-1"><Heart size={12} /> {l.favorite_count}</span>
                   <span className="flex items-center gap-1"><MessageCircle size={12} /> {l.conversation_count}</span>
+                  <span>Added {dateShort(l.created_at)}</span>
                   <span>{l.status === 'published' && l.expires_at ? `Expires ${dateShort(l.expires_at)}` : `Updated ${timeAgo(l.updated_at)}`}</span>
                 </div>
                 {l.status_note && ['rejected', 'changes_requested', 'suspended', 'approved', 'expired'].includes(l.status) && (
@@ -123,7 +144,7 @@ export default function MyListings() {
           ))}
         </ul>
       )}
-      {data && <Pagination page={data.page} pages={data.pages} onPage={(p) => setParams({ ...(status ? { status } : {}), ...(urlSearch ? { search: urlSearch } : {}), page: String(p) })} />}
+      {data && <Pagination page={data.page} pages={data.pages} onPage={(p) => setParams(keep({ page: String(p) }))} />}
     </div>
   );
 }

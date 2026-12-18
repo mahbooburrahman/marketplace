@@ -117,6 +117,12 @@ r.get(
     const { page, limit, offset } = pageParams(req.query, 50);
     const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : null;
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+    const sortKey = typeof req.query.sort === 'string' ? req.query.sort : 'newest';
+    const ORDER: Record<string, string> = {
+      newest: 'l.created_at DESC, l.id DESC', oldest: 'l.created_at ASC, l.id ASC', updated: 'l.updated_at DESC, l.id DESC',
+      price_low: 'l.price ASC, l.created_at DESC', price_high: 'l.price DESC, l.created_at DESC', title: 'l.title ASC, l.created_at DESC',
+    };
+    const orderBy = ORDER[sortKey] ?? ORDER.newest;
     const like = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : null;
     const rows = await q<any>(
       `SELECT l.id, l.slug, l.title, l.sku, l.price, l.currency, l.status, l.status_note, l.is_featured, l.featured_until,
@@ -127,7 +133,7 @@ r.get(
               count(*) OVER()::int AS total
          FROM listings l WHERE l.seller_id=$1 AND l.deleted_at IS NULL AND ($2::listing_status IS NULL OR l.status=$2::listing_status)
           AND ($5::text IS NULL OR l.title ILIKE $5 OR l.sku ILIKE $5 OR l.description ILIKE $5)
-        ORDER BY l.created_at DESC LIMIT $3 OFFSET $4`,
+        ORDER BY ${orderBy} LIMIT $3 OFFSET $4`,
       [req.user!.id, status, limit, offset, like],
     );
     const total = rows[0]?.total ?? 0;
