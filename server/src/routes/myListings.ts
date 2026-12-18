@@ -116,6 +116,8 @@ r.get(
   ah(async (req, res) => {
     const { page, limit, offset } = pageParams(req.query, 50);
     const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : null;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+    const like = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : null;
     const rows = await q<any>(
       `SELECT l.id, l.slug, l.title, l.sku, l.price, l.currency, l.status, l.status_note, l.is_featured, l.featured_until,
               l.view_count, l.created_at, l.updated_at, l.published_at, l.expires_at, l.location, l.condition,
@@ -124,8 +126,9 @@ r.get(
               (SELECT count(*)::int FROM favorites f WHERE f.listing_id=l.id) AS favorite_count,
               count(*) OVER()::int AS total
          FROM listings l WHERE l.seller_id=$1 AND l.deleted_at IS NULL AND ($2::listing_status IS NULL OR l.status=$2::listing_status)
-        ORDER BY l.updated_at DESC LIMIT $3 OFFSET $4`,
-      [req.user!.id, status, limit, offset],
+          AND ($5::text IS NULL OR l.title ILIKE $5 OR l.sku ILIKE $5 OR l.description ILIKE $5)
+        ORDER BY l.created_at DESC LIMIT $3 OFFSET $4`,
+      [req.user!.id, status, limit, offset, like],
     );
     const total = rows[0]?.total ?? 0;
     res.json({ items: rows.map((x) => ({ ...x, image: publicUrl(x.thumb_path), thumb_path: undefined, total: undefined })), total, page, pages: Math.max(1, Math.ceil(total / limit)) });

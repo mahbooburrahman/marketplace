@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Eye, Heart, MessageCircle, MoreHorizontal, Pencil, CheckCircle2, Sparkles, Archive, Send, RotateCcw, Trash2, ExternalLink, Store, ImageOff } from 'lucide-react';
+import { Search, X, Plus, Eye, Heart, MessageCircle, MoreHorizontal, Pencil, CheckCircle2, Sparkles, Archive, Send, RotateCcw, Trash2, ExternalLink, Store, ImageOff } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, usePageMeta } from '../../lib/hooks';
 import { dateShort, money, timeAgo } from '../../lib/format';
@@ -56,7 +56,19 @@ export default function MyListings() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const page = Number(params.get('page') ?? 1);
-  const { data, error, loading, reload } = useFetch<{ items: Row[]; total: number; page: number; pages: number }>(`/api/my/listings?status=${status}&page=${page}`);
+  const urlSearch = params.get('search') ?? '';
+  const [text, setText] = useState(urlSearch);
+  useEffect(() => {
+    if (text.trim() === urlSearch) return;
+    const t = setTimeout(() => {
+      const next: Record<string, string> = {};
+      if (status) next.status = status;
+      if (text.trim()) next.search = text.trim();
+      setParams(next);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [text]); // eslint-disable-line
+  const { data, error, loading, reload } = useFetch<{ items: Row[]; total: number; page: number; pages: number }>(`/api/my/listings?status=${status}&page=${page}&search=${encodeURIComponent(urlSearch)}`);
 
   return (
     <div>
@@ -65,13 +77,19 @@ export default function MyListings() {
       {!user?.is_seller && (
         <div className="mb-5"><Notice icon={Store} title="Your seller access is not active" action={<Link to="/dashboard/seller" className="btn btn-sm btn-primary">Seller plan</Link>}>You can view your past listings, but creating or editing listings needs an active seller plan.</Notice></div>
       )}
+      <div className="relative mb-3">
+        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search my listings by title, SKU or description" aria-label="Search my listings"
+          className="w-full h-11 rounded-xl border border-line bg-white pl-10 pr-10 text-sm outline-none focus:border-brand" />
+        {text && <button type="button" onClick={() => setText('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 size-8 grid place-items-center rounded-lg hover:bg-stone-100 text-muted"><X size={16} /></button>}
+      </div>
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar mb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
         {TABS.map(([k, v]) => (
-          <button key={k} onClick={() => setParams(k ? { status: k } : {})} className={`chip shrink-0 ${status === k ? 'chip-active' : ''}`}>{v}</button>
+          <button key={k} onClick={() => setParams({ ...(k ? { status: k } : {}), ...(urlSearch ? { search: urlSearch } : {}) })} className={`chip shrink-0 ${status === k ? 'chip-active' : ''}`}>{v}</button>
         ))}
       </div>
       {loading ? <RowsSkeleton /> : error ? <ErrorState error={error} retry={reload} /> : data!.items.length === 0 ? (
-        <div className="card"><EmptyState icon={Store} title={status ? 'Nothing here' : 'No listings yet'} body={user?.is_seller ? 'Create your first listing — it goes live once approved.' : undefined}
+        <div className="card"><EmptyState icon={Store} title={urlSearch ? 'No listings match your search' : status ? 'Nothing here' : 'No listings yet'} body={user?.is_seller ? 'Create your first listing — it goes live once approved.' : undefined}
           action={user?.is_seller && <Link to="/dashboard/listings/new" className="btn btn-primary"><Plus size={16} /> Create listing</Link>} /></div>
       ) : (
         <ul className="space-y-3">
@@ -105,7 +123,7 @@ export default function MyListings() {
           ))}
         </ul>
       )}
-      {data && <Pagination page={data.page} pages={data.pages} onPage={(p) => setParams({ ...(status ? { status } : {}), page: String(p) })} />}
+      {data && <Pagination page={data.page} pages={data.pages} onPage={(p) => setParams({ ...(status ? { status } : {}), ...(urlSearch ? { search: urlSearch } : {}), page: String(p) })} />}
     </div>
   );
 }

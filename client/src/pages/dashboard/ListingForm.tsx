@@ -34,6 +34,11 @@ export default function ListingForm() {
   const [removed, setRemoved] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'' | 'draft' | 'submit'>('');
+  type Suggestion = { title: string; titles: string[]; keywords: string[]; description: string; tips: string[]; ai: boolean };
+  const [sugg, setSugg] = useState<Suggestion | null>(null);
+  const [suggFor, setSuggFor] = useState<'titles' | 'description' | null>(null);
+  const [suggBusy, setSuggBusy] = useState(false);
+  const [det, setDet] = useState({ brand: '', size: '', colour: '', included: '', reason: '' });
 
   useEffect(() => {
     if (!data) return;
@@ -74,11 +79,6 @@ export default function ListingForm() {
     return <Notice tone="red" icon={AlertTriangle} title={`This listing is ${status} and can't be edited.`} action={<Link to="/dashboard/listings" className="btn btn-outline btn-sm">Back to my listings</Link>} />;
   }
 
-  type Suggestion = { title: string; titles: string[]; keywords: string[]; description: string; tips: string[]; ai: boolean };
-  const [sugg, setSugg] = useState<Suggestion | null>(null);
-  const [suggFor, setSuggFor] = useState<'titles' | 'description' | null>(null);
-  const [suggBusy, setSuggBusy] = useState(false);
-  const [det, setDet] = useState({ brand: '', size: '', colour: '', included: '', reason: '' });
   const getSuggestion = async (which: 'titles' | 'description') => {
     setSuggBusy(true);
     if (which === 'titles') setSuggFor('titles');
